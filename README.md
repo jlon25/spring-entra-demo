@@ -239,9 +239,9 @@ Saisir le mot de passe du simulateur défini dans `.env`, pas celui de SSH. La r
 
 ## Application de planification des auditions — cadrage
 
-Le [modèle métier initial](docs/domain/audition-planning.md) décrit les dossiers, auditions, intervenants, disponibilités, préférences et règles de confirmation. Il distingue les règles validées des décisions encore ouvertes et propose les premiers scénarios d’acceptation.
+Le [modèle métier révisé](docs/domain/audition-planning.md) place l’audition au centre : référence personnelle externe, langues, minorité, demande d’auditoire, type et lieu sont portés par chaque audition, sans fiche autonome de personne. Il décrit aussi le contexte dossier, les intervenants, disponibilités, préférences et règles de confirmation. Il distingue les règles validées des décisions encore ouvertes et propose les premiers scénarios d’acceptation.
 
-Le futur frontend sera réalisé avec Angular sous la responsabilité du [spécialiste Angular](docs/agents/angular-developer.md). L’API des types et sa persistance sont implémentées. Le socle Angular permet la connexion ; l’écran permet maintenant la gestion des types ; les autres fonctions métier restent à développer.
+Le frontend Angular est en place sous la responsabilité du [spécialiste Angular](docs/agents/angular-developer.md). L’API des types et sa persistance sont implémentées. Le socle Angular permet la connexion ; l’écran permet maintenant la gestion des types ; les autres fonctions métier restent à développer.
 
 Le [découpage de la première tranche](docs/domain/first-slice-hearing-types.md) précise les petites PR prévues pour les types d’audition, PostgreSQL et l’interface Angular, ainsi que les décisions métier encore à confirmer.
 
@@ -338,3 +338,11 @@ Les boutons du tableau sont plus compacts et séparés ; le tableau reste défil
 L’écran affiche les **Actifs** par défaut. Pour retrouver un type désactivé et le réactiver, sélectionner **Inactifs**, puis confirmer **Activer**. Chaque changement d’état conserve les paramètres et contrôle la version ; la ligne quitte la vue courante après succès. Consulter les [conséquences et essais](docs/frontend/hearing-types.md#filtrer-désactiver-et-réactiver) et le [contrat API](docs/api/hearing-types.md#activation-désactivation-et-filtrage).
 
 La désactivation conserve le type et permettra de l’exclure des nouvelles auditions ; elle ne devra pas modifier les auditions existantes. La planification n’est pas encore implémentée. Reconstruire API et frontend pour appliquer V4 et l’interface, conserver le volume et le `.env`, et sauvegarder la base avant mise à jour. Une suppression reste distincte et définitive.
+
+## Prochaine tranche : lieux puis auditions
+
+Le [cadrage révisé](docs/domain/next-slice-auditions.md) remplace la proposition de référentiel `heard_person` de la PR #32, non fusionnée. La suite proposée est un référentiel des lieux administrables, puis la création d’auditions à organiser, sans planification automatique immédiate.
+
+La demande d’auditoire provient de la personne auditionnée : `FEMALE` impose des femmes pour tous les intervenants présents, défenseur compris ; `MALE` impose des hommes ; `UNSPECIFIED` n’impose aucune contrainte de genre. Elle prime sur les préférences et sera contrôlée par le backend avant proposition et confirmation. Ces contrôles futurs ne sont pas encore livrés.
+
+Cette révision ne modifie ni le code, ni `.env`, ni la base : aucune reconstruction Docker n’est nécessaire pour lire le nouveau cadrage. Si l’ancienne branche de la PR #32 a appliqué une migration V5 sur ta VM, conserver la base et l’historique Flyway et examiner cette situation avant une prochaine migration ; ne pas supprimer de volume ni forcer une réparation automatique.

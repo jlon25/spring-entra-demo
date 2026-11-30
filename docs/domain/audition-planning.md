@@ -1,10 +1,10 @@
-# Planification des auditions — premier cadrage métier
+# Planification des auditions — cadrage métier révisé
 
 ## Statut et portée
 
-Ce document formalise le premier cadrage accepté dans les échanges de projet. Il décrit le fonctionnement cible ; il ne constitue pas une preuve d’implémentation. Il ne crée ni API métier, application Angular, base de données, intégration de calendrier ou règle juridique.
+Ce document formalise les règles retenues, révisées le 29 novembre 2026 autour de l’audition. Le socle Java/Spring, PostgreSQL, les migrations V1 à V4, l’interface Angular FR/DE/IT et le référentiel des types sont présents sur `master`. Les auditions, lieux administrables, dossiers, intervenants, disponibilités et imports décrits ici restent à implémenter. La révision est documentaire et ne constitue pas une livraison de ces fonctionnalités.
 
-Les règles **retenues** ci-dessous proviennent des besoins exprimés. Les **recommandations** proposent une façon de les rendre vérifiables. Les **points ouverts** doivent être tranchés avant l’implémentation concernée. Un besoin d’enregistrement durable des dossiers, auditions et affectations est désormais identifié ; le choix de stockage et son introduction restent une décision d’implémentation distincte.
+Les règles **retenues** ci-dessous proviennent des besoins exprimés. Les **recommandations** proposent une façon de les rendre vérifiables. Les **points ouverts** doivent être tranchés avant l’implémentation concernée. PostgreSQL est déjà utilisé ; les schémas et contrats des prochaines fonctionnalités restent à définir dans leurs tranches respectives.
 
 ## Objet central et vocabulaire
 
@@ -12,20 +12,42 @@ L’audition est le besoin à organiser. Pour un lieu d’audition renseigné, s
 
 | Objet conceptuel | Responsabilité et liens |
 | --- | --- |
-| Personne auditionnée | Référence interne et informations strictement utiles : langue(s), genre lorsque pertinent pour le besoin exprimé, statut mineur/majeur. Peut être concernée par plusieurs dossiers. |
-| Dossier | Regroupe les auditions d’une personne et porte son défenseur habituel éventuel. La continuité du défenseur est limitée à ce dossier. |
-| Audition | Appartient à un dossier ; référence un type, une langue de base DE/FR/IT, un lieu, une période de recherche et des besoins explicites. La définition précise des champs de recherche reste à concevoir. |
+| Personne auditionnée (notion métier) | Pas d’entité ou fiche autonome `heard_person`. Le numéro personnel externe et les informations strictement nécessaires sont portés par chaque audition, sans identité civile ni date de naissance. |
+| Dossier | Contexte de regroupement des auditions et du défenseur habituel éventuel. La continuité est limitée au dossier ; le numéro personnel ne suffit pas à identifier ce contexte. Sa représentation et son rattachement restent à définir, sans dépendance à une entité personne autonome. |
+| Audition | Objet central portant UID, numéro personnel externe, langue officielle FR/DE/IT, langue de la personne, statut de minorité, demande d’auditoire, référence de lieu, référence de type et version. Le contexte dossier, les champs de recherche et les affectations seront précisés ensuite. |
 | Type d’audition | Configuration administrable : durée, pause minimale propre au type et règle de défenseur à deux valeurs « requis / non requis ». Le catalogue initial et les valeurs chiffrées restent à définir. |
-| Besoin particulier | Contrainte explicite d’une audition, avec sa portée : par exemple environnement de même genre ou dispositions liées à la minorité. Le détail des dispositions et les personnes auxquelles elles s’appliquent restent à préciser. |
+| Besoin particulier | Contrainte explicite de l’audition. La demande d’auditoire est validée pour tous les intervenants présents ; les dispositions supplémentaires liées à la minorité restent à préciser sans règle juridique inventée. |
 | Intervenant | Personne affectable avec un rôle unique à ce stade : défenseur juridique externe, chargé d’audition, procès-verbaliste ou interprète. |
 | Compétence d’interprétation | Langue et niveau de maîtrise par interprète, complétés par les combinaisons de traduction qu’il peut assurer vers la langue de base. Parler deux langues ne prouve pas à lui seul la compétence de traduction. |
 | Disponibilité | Intervalle fourni par un intervenant ; à confronter aux auditions déjà confirmées et à la pause minimale. La collecte et le fuseau des disponibilités restent à préciser. |
-| Lieu | Localisation de l’audition permettant la comparaison géographique des interprètes. Aucune réservation de salle n’est présumée. |
+| Lieu | Entité administrable référencée par l’audition. Sa localisation permettra la comparaison géographique des interprètes ; aucune réservation de salle ou règle de capacité n’est présumée. |
 | Paramètres de planification | Durées et pauses minimales par type, administrables ; la pause configurée, éventuellement nulle, s’applique à chaque intervenant. |
 | Proposition | Créneau et affectations possibles, avec critères appliqués, avertissements et alternatives. Elle ne réserve rien. |
 | Audition confirmée et affectations | Résultat de la validation finale du backend, avec un intervenant pour chaque rôle requis et les paramètres utilisés. |
 
 Les comptes de connexion, permissions applicatives et rôles métier sont des notions distinctes : être « interprète » dans le métier ne donne pas automatiquement le droit de consulter ou modifier des dossiers.
+
+## Attributs de l’audition et minimisation validés
+
+Les données utiles à l’organisation sont portées par l’audition, et non par une fiche autonome de personne. Les noms techniques ci-dessous servent au cadrage : ils ne constituent pas encore un contrat JSON ou SQL livré.
+
+| Attribut retenu | Sens et limites |
+| --- | --- |
+| UID | Identifiant unique de l’audition, distinct du numéro personnel externe. Son format et sa génération seront fixés dans le contrat d’API. |
+| N° personnel | Identifiant opaque d’un autre système, sans nom/prénom/date de naissance dans sa valeur. Plusieurs auditions peuvent avoir le même numéro ; il n’est pas unique parmi les auditions. Recommandation : le transporter comme texte pour conserver les zéros initiaux ; format et espace de noms restent à préciser. |
+| Langue officielle de l’audition | FR, DE ou IT ; indépendante de la langue de l’interface. |
+| Langue de la personne auditionnée | Besoin linguistique propre à cette audition. Elle n’est pas limitée à FR/DE/IT ; catalogue et codification restent à définir. Une langue déclarée ne suffit pas à prouver la maîtrise ou à dispenser d’interprète. |
+| Statut de minorité | `MINOR`, `ADULT`, `UNKNOWN`, applicable à cette audition. `UNKNOWN` n’est jamais assimilé à `ADULT`. |
+| Type d’auditoire demandé | `MALE`, `FEMALE`, `UNSPECIFIED` ; demande explicite de la personne, jamais déduite de son genre. Voir C11. |
+| Lieu de l’audition | Référence à une entité administrable dédiée, plutôt qu’une adresse libre répétée dans chaque audition. |
+| Type d’audition | Référence au référentiel existant de durée, pause et besoin de défenseur ; seuls les types actifs seront proposés pour de nouvelles auditions. |
+| Version | Contrôle des modifications concurrentes de l’audition. Les changements de besoins devront aussi être revalidés par la confirmation backend. |
+
+Aucun nom, prénom, date de naissance ou dossier d’identité n’est prévu dans cette représentation. Une référence permettant un rapprochement externe n’est pas une garantie d’anonymisation irréversible ; elle ne doit pas incorporer les données exclues.
+
+Les besoins portés par deux auditions du même numéro personnel peuvent différer. Modifier une audition ne doit pas réécrire les attributs des autres ni propager implicitement un changement depuis une fiche personne inexistante.
+
+Le futur import calculera le statut de minorité depuis la date de naissance source puis n’enregistrera que le statut nécessaire. Ni la date source ni sa valeur dans les logs ou messages d’erreur ne doivent être conservées. L’import n’est pas encore livré : date de référence du calcul (notamment au regard de la date d’audition), règle de calcul, rapprochement et fréquence d’actualisation restent à définir. Sans nouvelle information importée, le statut ne se recalcule pas automatiquement ; aucun seuil d’âge n’est inventé.
 
 ## Règles retenues
 
@@ -43,14 +65,17 @@ Les comptes de connexion, permissions applicatives et rôles métier sont des no
 | C8 | La durée dépend du type et les durées/pauses sont configurables dans l’administration. | Durée strictement positive et pause minimale positive ou nulle ; aucun changement administratif ne déplace silencieusement une audition planifiée. |
 | C9 | Une proposition n’effectue aucune réservation provisoire. | Plusieurs propositions peuvent concerner les mêmes ressources ; leur affichage ne garantit pas leur disponibilité future. |
 | C10 | La confirmation est décidée par le backend sur les données actuelles. | Vérifications et enregistrement empêchent atomiquement deux confirmations incompatibles ; le contrôle Angular seul ne suffit jamais. |
+| C11 | La demande d’auditoire s’applique à tous les intervenants présents, défenseur et interprète compris. `FEMALE` exige des femmes ; `MALE` exige des hommes ; `UNSPECIFIED` n’impose aucune contrainte de genre. | Filtrer chaque rôle présent avant toute proposition, puis revérifier côté backend à la confirmation. Avec une exigence MALE/FEMALE, une information manquante ne permet pas d’annoncer la conformité. Signaler le blocage et rechercher un remplacement. |
 
-Le genre ou le statut de mineur ne déclenchent pas automatiquement des restrictions inventées. Ils alimentent l’identification de besoins à expliciter. Aucune disposition légale n’est déduite de ce cadrage.
+Le type d’auditoire exprime l’environnement demandé ; il n’est pas le genre de la personne auditionnée. La contrainte C11 concerne les intervenants présents (chargé d’audition, procès-verbaliste, interprète et défenseur lorsqu’ils sont présents). Un éventuel nouveau rôle d’accompagnant devra être intégré explicitement à la liste des présences et au contrôle, sans exemption implicite. La façon de renseigner l’information des intervenants reste à concevoir ; elle ne peut pas être supposée connue.
+
+La demande d’auditoire prime sur la continuité du défenseur, la proximité et le hasard. Un défenseur habituel incompatible est signalé ; un remplacement éligible reste possible. Les dispositions liées à la minorité ne sont pas déduites automatiquement ; aucune règle juridique n’est inventée.
 
 ### Préférences et départage
 
 | Référence | Préférence | Conséquence |
 | --- | --- | --- |
-| P1 | Proposer en priorité le défenseur habituel du dossier lorsqu’un défenseur est requis et qu’il est éligible/disponible. | Cette continuité n’est jamais un blocage absolu. Son indisponibilité est signalée et un autre défenseur éligible peut être sélectionné. |
+| P1 | Proposer en priorité le défenseur habituel du dossier lorsqu’un défenseur est requis et qu’il est éligible/disponible. | Cette continuité n’est jamais un blocage absolu. Son indisponibilité ou son incompatibilité avec la demande d’auditoire est signalée et un autre défenseur éligible peut être sélectionné. |
 | P2 | Un remplacement du défenseur est ponctuel par défaut. | Il ne modifie pas le défenseur habituel du dossier. Une action explicite permet de changer aussi cette référence durable. Le premier rattachement durable doit être explicite. |
 | P3 | Favoriser les interprètes les plus proches du lieu de l’audition parmi ceux qui satisfont les contraintes. | Réduire potentiellement temps d’engagement, transport et nuitées. La proximité ne permet pas d’écarter une exigence linguistique ou la pause configurée. |
 | P4 | Utiliser le tirage aléatoire entre candidats ou combinaisons admissibles de même priorité. | Chercher une affectation complète réalisable avant le départage ; ne pas choisir isolément une personne qui rendrait les autres rôles impossibles. Le hasard ne constitue pas une garantie d’équité de charge. |
@@ -59,13 +84,13 @@ La méthode exacte de proximité, les niveaux de priorité et l’ordre de compa
 
 ## Recherche, proposition et confirmation
 
-1. Renseigner le dossier, la personne concernée, le type, la langue de base, le lieu et les besoins de l’audition. Vérifier les informations manquantes avant de lancer la recherche.
-2. Déterminer les rôles nécessaires et filtrer les intervenants éligibles, notamment les combinaisons linguistiques et niveaux requis lorsqu’ils sont définis.
+1. Renseigner les attributs de l’audition (numéro personnel externe, langues, minorité, demande d’auditoire, type et lieu) et le contexte dossier lorsqu’il sera défini. Vérifier les informations manquantes avant de lancer la recherche.
+2. Déterminer tous les rôles présents et filtrer les intervenants éligibles : demande d’auditoire pour chacun, combinaisons linguistiques et niveaux requis lorsqu’ils sont définis.
 3. Rechercher des créneaux et des combinaisons complètes respectant disponibilités, durées et pauses de tous les intervenants.
 4. Appliquer les préférences de continuité du défenseur et de proximité des interprètes, puis départager aléatoirement à priorité égale selon une politique à préciser.
 5. Afficher une proposition expliquée : créneau, lieu, rôles, personnes, critères retenus, éventuelle indisponibilité du défenseur habituel et alternatives. Signaler clairement « non réservé ».
 6. Permettre la sélection d’une autre personne éligible et la distinction entre remplacement ponctuel du défenseur et changement durable pour le dossier. Toute modification exige une nouvelle vérification de la combinaison.
-7. À la confirmation depuis Angular, le backend relit les disponibilités, affectations et besoins applicables puis valide la durée, les pauses et l’éligibilité. Vérification et écriture forment une opération empêchant les doubles réservations concurrentes.
+7. À la confirmation depuis Angular, le backend relit les disponibilités, affectations et besoins applicables puis valide la durée, les pauses, la demande d’auditoire pour chaque présence et l’éligibilité. Vérification et écriture forment une opération empêchant les doubles réservations concurrentes.
 8. Si une contrainte n’est plus satisfaite, refuser la confirmation avec une explication exploitable : ressource devenue occupée, pause insuffisante, compétence incompatible ou besoin incomplet. Permettre une nouvelle proposition ; ne pas remplacer silencieusement un intervenant pour confirmer.
 
 **Recommandation de traçabilité** : conserver les valeurs de durée/pause et critères qui ont servi à construire la proposition et à confirmer l’audition. Conserver les affectations réellement choisies et la portée ponctuelle/durable d’un remplacement. Modifier les paramètres admin ne replanifie pas les auditions confirmées. La politique de réévaluation des propositions anciennes et des auditions confirmées après modification d’une règle reste ouverte ; tout écart doit être explicite avant confirmation.
@@ -76,6 +101,12 @@ Le mécanisme transactionnel ou de verrouillage, les codes HTTP et la représent
 
 Ces scénarios sont des critères à implémenter, pas des tests déjà exécutés.
 
+- **Auditoire féminin demandé** : avec `FEMALE`, tous les intervenants de la proposition sont des femmes, y compris interprète et défenseur s’ils sont présents. Un défenseur habituel homme est incompatible même s’il est disponible ; proposer une remplaçante éligible sans changer silencieusement le défenseur habituel du dossier.
+- **Information manquante** : avec `FEMALE` ou `MALE`, un intervenant dont l’information requise manque ne peut pas être annoncé conforme. Expliquer le blocage ; le tirage aléatoire ne contourne pas ce refus.
+- **Auditoire masculin demandé** : avec `MALE`, appliquer la même vérification à chaque intervenant ; aucune exemption liée au rôle.
+- **Sans exigence de genre** : avec `UNSPECIFIED`, ne pas filtrer sur le genre ; les langues, disponibilités, pauses et autres contraintes continuent de s’appliquer.
+- **Revalidation des présences** : si la demande change ou qu’un intervenant est remplacé après une proposition, revérifier toutes les présences à la confirmation backend ; ne pas confirmer une ancienne combinaison devenue incompatible.
+- **Données par audition** : deux auditions du même numéro personnel peuvent porter des langues, statuts ou demandes distincts ; modifier l’une ne modifie pas l’autre. Aucun nom ni date de naissance n’est ajouté.
 - **Continuité préférée** : étant donné un dossier ayant un défenseur habituel disponible et éligible, quand une audition nécessitant ce rôle est proposée, alors ce défenseur est priorisé.
 - **Remplacement possible** : étant donné ce défenseur indisponible et un autre défenseur éligible disponible, quand l’organisateur recherche une audition, alors l’indisponibilité est visible et le remplacement est possible ; confirmer ce remplacement ponctuel ne change pas le défenseur habituel.
 - **Changement durable explicite** : étant donné un remplacement choisi, quand l’organisateur demande explicitement le changement du défenseur habituel, alors la nouvelle référence concerne ce dossier uniquement, sans réaffectation silencieuse de ses autres auditions.
@@ -90,13 +121,13 @@ Ces scénarios sont des critères à implémenter, pas des tests déjà exécut�
 
 ## Parcours Angular cible
 
-Les écrans envisagés, à détailler dans une tâche frontend, sont : dossiers/personnes et leurs auditions ; types et paramètres admin ; intervenants, langues et compétences ; saisie des disponibilités ; recherche et comparaison des propositions ; sélection/remplacement ; confirmation ou affichage d’un conflit ; planning confirmé.
+Les écrans envisagés, à détailler dans une tâche frontend, sont : auditions et contexte dossier ; lieux administrables ; types et paramètres admin ; intervenants, langues et compétences ; saisie des disponibilités ; recherche et comparaison des propositions ; sélection/remplacement ; confirmation ou affichage d’un conflit ; planning confirmé.
 
 Le frontend doit expliquer les refus et distinguer proposition de confirmation. Il ne calcule pas seul l’éligibilité ni la disponibilité faisant autorité. Les protections de navigation ou boutons masqués ne remplacent pas les autorisations backend. L’échelle des compétences, le calendrier visuel, les droits admin et les technologies de composants ne sont pas arrêtés ici.
 
 ## Imports et exports ultérieurs
 
-Le besoin exprimé comprend les échanges avec Outlook, CSV et Excel, ainsi que l’export des résultats vers une application externe. Aucun connecteur, format, sens de synchronisation ou fichier de référence n’est encore défini.
+Le besoin exprimé comprend les échanges avec Outlook, CSV et Excel, ainsi que l’export des résultats vers une application externe. Le transfert régulier des informations nécessaires est prévu ; aucun connecteur, format, sens de synchronisation ou fichier de référence n’est encore défini. Le calcul du statut de minorité devra suivre la règle de minimisation ci-dessus, sans création d’une entité personne autonome.
 
 **Recommandations à confirmer** : traiter ces échanges séparément du moteur ; prévisualiser les données et erreurs avant import ; identifier doublons et identifiants externes ; définir les mises à jour, annulations et fuseaux ; conserver un résultat d’import compréhensible. Un import ne doit pas confirmer une affectation en contournant les mêmes règles backend. Les formats d’export et les données nécessaires seront établis à partir d’exemples réels anonymisés.
 
@@ -104,19 +135,27 @@ Le besoin exprimé comprend les échanges avec Outlook, CSV et Excel, ainsi que 
 
 - Catalogue des types et choix « défenseur requis / non requis » pour chacun ; durées et pauses minimales initiales par type. Règle de transition entre types différents à confirmer : voir le [premier découpage](first-slice-hearing-types.md).
 - Échelle de compétences linguistiques, seuils requis par besoin et gestion d’une compétence non renseignée.
-- Dispositions pour mineurs et portée exacte des besoins liés au genre, sans déduction juridique automatique.
+- Dispositions pour mineurs, date de référence et règle de calcul du statut lors de l’import, sans déduction juridique automatique. La portée de la demande d’auditoire est déjà validée pour tous les intervenants présents ; elle n’est plus une question ouverte.
+- Catalogue/codification de la langue de la personne, format et provenance du numéro personnel, règles de rapprochement des auditions importées.
+- Champs et cycle de vie des lieux administrables ; rattachement au contexte dossier sans entité personne autonome.
 - Forme des disponibilités et fuseaux horaires ; modalités de prise en compte de la personne auditionnée et du lieu.
 - Calcul de proximité : zones, distances ou trajets ; frais, temps d’engagement, nuitées et éventuelles contraintes de déplacement.
 - Priorités entre propositions et règles de départage ; éventuel objectif d’équité à distinguer du tirage aléatoire.
 - Politique de modification des paramètres et revalidation ; modification/annulation d’une audition déjà confirmée.
 - Droits de consultation, organisation, validation et administration ; statut des intervenants externes dans l’application.
-- Choix de stockage, contrats HTTP et stratégie contre les confirmations concurrentes.
+- Schémas PostgreSQL et contrats HTTP des auditions, lieux, dossiers et intervenants ; stratégie contre les confirmations concurrentes.
 - Formats et rapprochement des imports/exports Outlook, CSV et Excel.
 
 Collecter et afficher uniquement les données nécessaires à la planification. Ne pas journaliser les informations personnelles de l’audition, les motifs sensibles ou les jetons ; utiliser des exemples fictifs dans les tests et la documentation. Les permissions, durées de conservation et règles d’accès aux données doivent être définies avant utilisation réelle.
 
 ## Trajectoire fonctionnelle après le premier référentiel
 
-Le [premier découpage](first-slice-hearing-types.md) commence par le référentiel des types et de leurs pauses. Les intervenants/disponibilités, dossiers et auditions, puis la proposition sans réservation et sa confirmation backend constituent des tranches ultérieures. Avant chacune, définir les valeurs et contrats nécessaires parmi les questions ouvertes.
+Le référentiel des types est livré, y compris activation/désactivation, filtre, contrôle de version et interface FR/DE/IT. La [prochaine tranche](next-slice-auditions.md) remplace la proposition de référentiel autonome de personnes.
 
-Cette tranche peut être présentée par Angular avec une interface simple avant un calendrier avancé. Les règles de défenseur, d’interprétation et les besoins particuliers nécessaires au cas d’usage doivent rester explicites ; ne pas annoncer une planification exhaustive tant qu’ils ne sont pas vérifiables. Les imports/exports, récurrences, optimisation financière complète et intégration Entra demeurent des tâches distinctes.
+L’ordre proposé est : référentiel des lieux dans l’administration ; création d’une audition à organiser avec ses attributs, sans créneau ni affectations ; intervenants et compétences ; disponibilités ; propositions sans réservation puis confirmation atomique backend. Le contexte dossier sera défini avant d’appliquer la préférence de défenseur. Chaque étape reste une petite PR avec contrat et critères de fin propres.
+
+La PR #32 initiale sur `heard_person` n’a pas été fusionnée. Son implémentation n’est pas retenue : la révision remplace son diff par ce cadrage documentaire, sans table personne, migration V5, scopes `heard-persons.*` ou écran Personnes dans la version proposée. L’historique Git conserve les travaux antérieurs pour consultation ; il ne constitue pas un état fonctionnel à fusionner.
+
+Si l’ancienne version de cette branche a été testée sur une base locale et y a appliqué V5, cette révision documentaire ne l’annule pas. Conserver les données et l’historique Flyway, et diagnostiquer cette base avant une prochaine migration ; ne pas supprimer le volume, effacer la table, réparer l’historique ou réutiliser V5 avec un contenu différent pour contourner le problème.
+
+Les imports/exports, récurrences, calendrier avancé, optimisation financière complète et intégration Entra restent des tâches distinctes. Ne pas annoncer une planification exhaustive tant que ses contraintes et contrôles ne sont pas implémentés et vérifiés.

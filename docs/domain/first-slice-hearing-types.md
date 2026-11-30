@@ -2,7 +2,7 @@
 
 ## Statut et objectif
 
-Ce cadrage prépare une première fonctionnalité complète, du stockage PostgreSQL à l’écran Angular : consulter, créer et modifier les types d’audition et la pause minimale. Il complète le [modèle métier](audition-planning.md), sans modifier les règles déjà retenues. Les choix proposés et les décisions encore ouvertes sont distingués ci-dessous ; le socle PostgreSQL et l’API des types sont implémentés ; Angular reste à livrer. Le [contrat de l’API](../api/hearing-types.md) fixe les limites et permissions de cette tranche.
+Ce cadrage prépare une première fonctionnalité complète, du stockage PostgreSQL à l’écran Angular : consulter, créer et modifier les types d’audition et la pause minimale. Il complète le [modèle métier](audition-planning.md), sans modifier les règles déjà retenues. Les choix proposés et les décisions encore ouvertes sont distingués ci-dessous ; le socle PostgreSQL, l’API et l’interface Angular des types sont désormais livrés, avec activation/désactivation. Le découpage ci-dessous conserve la trajectoire historique de cette première tranche ; la suite est définie dans le [cadrage centré sur l’audition](next-slice-auditions.md). Le [contrat de l’API](../api/hearing-types.md) fixe les limites et permissions de cette tranche.
 
 La livraison se fera par petites PR, chacune avec un périmètre, des vérifications et une stratégie de reprise. La fusion d’une PR documentaire ne signifie pas que la fonctionnalité est disponible.
 
