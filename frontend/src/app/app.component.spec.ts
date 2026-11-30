@@ -1,10 +1,13 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppComponent } from './app.component';
 import { AuthService } from './auth.service';
 import { I18nService, LANGUAGE_STORAGE } from './i18n/i18n.service';
+
+@Component({ template: '' })
+class NavigationTargetComponent {}
 
 describe('Administration disclosure navigation with simulated authentication', () => {
   const authenticated = signal(true);
@@ -21,7 +24,10 @@ describe('Administration disclosure navigation with simulated authentication', (
     auth.logout.mockClear();
     TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideRouter([]), { provide: AuthService, useValue: auth },
+      providers: [provideRouter([
+        { path: 'types-audition', component: NavigationTargetComponent },
+        { path: 'lieux-audition', component: NavigationTargetComponent }
+      ]), { provide: AuthService, useValue: auth },
         { provide: LANGUAGE_STORAGE, useValue: null }]
     });
   });
@@ -55,13 +61,16 @@ describe('Administration disclosure navigation with simulated authentication', (
     expect(links.hidden).toBe(true);
     expect(root.ownerDocument.activeElement).toBe(toggle);
   });
-  it('closes after navigation and on an outside click', () => {
+  it('closes after navigation and on an outside click', async () => {
     const { fixture, root, toggle, links } = setup();
     toggle.click(); fixture.detectChanges();
-    // Cancel default navigation: this unit test checks the disclosure, not routing.
+    // RouterLink handles clicks before native default cancellation. Complete the
+    // real router transition so no async navigation survives fixture teardown.
     const link = links.querySelector('a')!;
-    link.addEventListener('click', event => event.preventDefault());
-    link.click(); fixture.detectChanges();
+    link.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/types-audition');
     expect(links.hidden).toBe(true);
     toggle.click(); fixture.detectChanges();
     root.querySelector('footer')!.click(); fixture.detectChanges();
