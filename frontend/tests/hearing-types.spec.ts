@@ -14,7 +14,7 @@ async function login(page: Page): Promise<void> {
 
 async function openTypes(page: Page): Promise<void> {
   // Router navigation keeps the current tab session and page state.
-  await page.getByRole('button', { name: 'Administration', exact: true }).click();
+  await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
   await page.getByRole('link', { name: 'Types d’audition', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Types d’audition', exact: true })).toBeVisible();
 }

@@ -42,6 +42,10 @@ describe('Administration disclosure navigation with simulated authentication', (
   it('starts closed and connects the native disclosure to normal links', () => {
     const { fixture, toggle, links } = setup();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toContain('Paramètres');
+    const icon = toggle.querySelector('svg');
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(icon?.getAttribute('focusable')).toBe('false');
     expect(toggle.getAttribute('aria-controls')).toBe(links.id);
     expect(links.hidden).toBe(true);
     toggle.click(); fixture.detectChanges();
@@ -98,10 +102,10 @@ describe('Administration disclosure navigation with simulated authentication', (
     toggle.click(); fixture.detectChanges();
     const i18n = TestBed.inject(I18nService);
     i18n.setLanguage('de'); fixture.detectChanges();
-    expect(toggle.textContent).toContain('Verwaltung');
+    expect(toggle.textContent).toContain('Einstellungen');
     expect(links.textContent).toContain('Anhörungsort');
     i18n.setLanguage('it'); fixture.detectChanges();
-    expect(toggle.textContent).toContain('Amministrazione');
+    expect(toggle.textContent).toContain('Impostazioni');
     expect(links.textContent).toContain('Luogo di audizione');
     expect(links.hidden).toBe(false);
   });

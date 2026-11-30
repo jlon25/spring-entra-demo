@@ -5,9 +5,9 @@ const password = process.env['DEV_IDENTITY_PASSWORD'];
 if (!password) throw new Error('Configure disposable development credentials for browser tests.');
 
 const copy = {
-  fr: { login: 'Connexion locale', home: 'Accueil', administration: 'Administration', logout: 'Se déconnecter' },
-  de: { login: 'Lokale Anmeldung', home: 'Startseite', administration: 'Verwaltung', logout: 'Abmelden' },
-  it: { login: 'Accesso locale', home: 'Pagina iniziale', administration: 'Amministrazione', logout: 'Disconnettersi' }
+  fr: { login: 'Connexion locale', home: 'Accueil', administration: 'Paramètres', logout: 'Se déconnecter' },
+  de: { login: 'Lokale Anmeldung', home: 'Startseite', administration: 'Einstellungen', logout: 'Abmelden' },
+  it: { login: 'Accesso locale', home: 'Pagina iniziale', administration: 'Impostazioni', logout: 'Disconnettersi' }
 } as const;
 type Language = keyof typeof copy;
 
@@ -148,7 +148,7 @@ test('keeps navigation and grouped account controls reachable without overlap on
 
 test('uses a native disclosure with keyboard cancellation, outside dismissal and route selection', async ({ page }) => {
   await login(page);
-  const admin = page.getByRole('button', { name: 'Administration', exact: true });
+  const admin = page.getByRole('button', { name: 'Paramètres', exact: true });
   const links = page.locator('#administration-links');
   await expect(admin).toHaveAttribute('aria-controls', 'administration-links');
   await expect(admin).toHaveAttribute('aria-expanded', 'false');
@@ -188,6 +188,9 @@ test('keeps the expanded administration links readable and reachable across lang
     for (const language of ['fr', 'de', 'it'] as const) {
       await selectLanguage(page, language);
       const admin = page.getByRole('button', { name: copy[language].administration, exact: true });
+      await expect(admin).toHaveAccessibleName(copy[language].administration);
+      await expect(admin.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+      await expect(admin.locator('svg')).toHaveAttribute('focusable', 'false');
       await expect(admin).toHaveAttribute('aria-expanded', 'false');
       await admin.click();
       const links = page.locator('#administration-links');

@@ -16,7 +16,7 @@ async function login(page: Page): Promise<void> {
 }
 
 async function openVenues(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Administration', exact: true }).click();
+  await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
   await page.getByRole('link', { name: 'Lieu d’audition', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Lieux d’audition', exact: true })).toBeVisible();
 }

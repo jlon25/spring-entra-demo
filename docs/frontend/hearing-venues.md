@@ -2,7 +2,7 @@
 
 ## Première version
 
-Le sous-menu **Administration → Lieu d’audition** ouvre le référentiel des lieux d’audition. L’utilisateur a choisi une première version limitée au **libellé** : aucune adresse, carte ou donnée de réservation n’est demandée.
+Le sous-menu **Paramètres → Lieu d’audition** ouvre le référentiel des lieux d’audition. L’utilisateur a choisi une première version limitée au **libellé** : aucune adresse, carte ou donnée de réservation n’est demandée.
 
 Ce référentiel contient les **lieux d’organisation des auditions**. Les lieux de résidence des interprètes et le futur calcul des trajets seront gérés séparément.
 
@@ -12,7 +12,7 @@ Les libellés peuvent être identiques : les lieux restent distincts par leur id
 
 ## Parcours d’essai
 
-1. Se connecter puis ouvrir **Administration**, puis **Lieu d’audition**. Après V6, les lieux initiaux sont Altstätten, Basel, Bern, Boudry, Chiasso, Wabern et Zürich, sauf modification ultérieure de leurs libellés ou suppression.
+1. Se connecter puis ouvrir **Paramètres**, puis **Lieu d’audition**. Après V6, les lieux initiaux sont Altstätten, Basel, Bern, Boudry, Chiasso, Wabern et Zürich, sauf modification ultérieure de leurs libellés ou suppression.
 2. Créer un lieu avec un libellé fictif. Un libellé vide ou supérieur à la limite de 120 unités UTF-16 après normalisation est refusé.
 3. Modifier le libellé puis recharger la page : la valeur doit être conservée dans PostgreSQL.
 4. Ouvrir la même fiche dans deux onglets connectés. Enregistrer une modification dans l’un, puis tenter une autre dans l’ancien formulaire : le second enregistrement reçoit un conflit.
@@ -60,14 +60,16 @@ Un lieu déjà supprimé est signalé comme absent et la liste est actualisée. 
 Les sept lieux initiaux peuvent aussi être supprimés et ne sont pas recréés au redémarrage. La suppression ne se répare pas en revenant à une ancienne version de l’application : sauvegarder la base avant les essais. Aucun changement de `.env` ni nouveau scope n’est requis.
 
 
-## Navigation d’administration
+## Navigation des paramètres
 
-Le menu principal **Administration** regroupe **Types d’audition** et **Lieu d’audition**. Il conserve uniquement les liens autorisés par les droits de consultation du compte et n’apparaît pas si aucun de ces liens n’est accessible. Le backend reste l’autorité pour chaque action.
+Le menu principal **Paramètres** regroupe **Types d’audition** et **Lieu d’audition**. Il conserve uniquement les liens autorisés par les droits de consultation du compte et n’apparaît pas si aucun de ces liens n’est accessible. Le backend reste l’autorité pour chaque action.
 
-Le sous-menu est fermé par défaut. Un clic, Entrée ou Espace sur Administration l’ouvre ; Tab permet d’atteindre ses liens. Échap le ferme et replace le focus sur Administration. Une sélection de lien ou un clic à l’extérieur le ferme également. La langue et la déconnexion restent à droite.
+Le sous-menu est fermé par défaut. Un clic, Entrée ou Espace sur Paramètres l’ouvre ; Tab permet d’atteindre ses liens. Échap le ferme et replace le focus sur Paramètres. Une sélection de lien ou un clic à l’extérieur le ferme également. La langue et la déconnexion restent à droite.
 
 | Français | Allemand | Italien |
 | --- | --- | --- |
-| Administration | Verwaltung | Amministrazione |
+| Paramètres | Einstellungen | Impostazioni |
 | Types d’audition | Anhörungstypen | Tipi di audizione |
 | Lieu d’audition | Anhörungsort | Luogo di audizione |
+
+Le bouton **Paramètres** associe une roue dentée au texte traduit ; l’icône est décorative pour les lecteurs d’écran, qui annoncent le libellé du bouton.

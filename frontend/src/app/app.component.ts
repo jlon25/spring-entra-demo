@@ -20,6 +20,10 @@ import { I18nService } from './i18n/i18n.service';
                 <button #administrationButton type="button" class="administration-toggle"
                   [attr.aria-expanded]="administrationOpen()" aria-controls="administration-links"
                   (click)="toggleAdministration()">
+                  <svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="m9 3-.5 2a8 8 0 0 0-1.7 1L5 5.5 3.5 8l1.5 1.5a8 8 0 0 0 0 2L3.5 13 5 15.5l1.8-.5a8 8 0 0 0 1.7 1L9 18h3l.5-2a8 8 0 0 0 1.7-1l1.8.5 1.5-2.5-1.5-1.5a8 8 0 0 0 0-2L17.5 8 16 5.5l-1.8.5a8 8 0 0 0-1.7-1L12 3Z" transform="translate(1.5 1.5)" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
                   {{ i18n.t('app.administration') }}
                   <span aria-hidden="true">{{ administrationOpen() ? '▴' : '▾' }}</span>
                 </button>
