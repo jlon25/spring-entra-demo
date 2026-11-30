@@ -93,3 +93,6 @@ Vérifier à 320 et 390 pixels CSS : libellés longs lisibles, deux icônes iden
 Les erreurs et le rechargement explicite après conflit restent dans la fenêtre. Le numéro de version technique n’est plus affiché ; il est toujours transmis au backend pour empêcher l’écrasement d’une modification concurrente. Sur petit écran, la fenêtre possède une hauteur maximale et un défilement interne ; les actions restent accessibles au clavier.
 
 Vérification manuelle : ouvrir une ligne éloignée dans une longue liste, annuler et retrouver le déclencheur ; naviguer avec Tab/Maj+Tab et Échap ; essayer le formulaire sur petit écran ; provoquer un 409 dans deux onglets et vérifier que la saisie reste visible sans renvoi automatique. Les tests unitaires simulent l’API et les méthodes de dialogue manquantes dans jsdom ; ils vérifient les limites de tabulation du composant, mais le parcours clavier complet doit aussi être vérifié en navigateur.
+
+
+L’accès au référentiel se trouve désormais dans **Administration → Types d’audition**. Le même menu contient **Lieu d’audition** pour les comptes disposant du droit correspondant. La [navigation d’administration](hearing-venues.md#navigation-dadministration) décrit les traductions et l’utilisation au clavier.

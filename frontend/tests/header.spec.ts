@@ -5,9 +5,9 @@ const password = process.env['DEV_IDENTITY_PASSWORD'];
 if (!password) throw new Error('Configure disposable development credentials for browser tests.');
 
 const copy = {
-  fr: { login: 'Connexion locale', home: 'Accueil', logout: 'Se déconnecter' },
-  de: { login: 'Lokale Anmeldung', home: 'Startseite', logout: 'Abmelden' },
-  it: { login: 'Accesso locale', home: 'Pagina iniziale', logout: 'Disconnettersi' }
+  fr: { login: 'Connexion locale', home: 'Accueil', administration: 'Administration', logout: 'Se déconnecter' },
+  de: { login: 'Lokale Anmeldung', home: 'Startseite', administration: 'Verwaltung', logout: 'Abmelden' },
+  it: { login: 'Accesso locale', home: 'Pagina iniziale', administration: 'Amministrazione', logout: 'Disconnettersi' }
 } as const;
 type Language = keyof typeof copy;
 
@@ -46,7 +46,7 @@ async function expectDesktopZones(page: Page, authenticated: boolean, language: 
   expect(brand.x + brand.width).toBeLessThanOrEqual(middle.x);
   expect(middle.x + middle.width).toBeLessThanOrEqual(right.x);
   await expect(actions.locator('#language')).toBeVisible();
-  await expect(nav.getByRole('button')).toHaveCount(0);
+  await expect(nav.getByRole('button')).toHaveCount(authenticated ? 1 : 0);
   if (authenticated) {
     const logout = actions.getByRole('button', { name: copy[language].logout, exact: true });
     const button = await bounds(logout);
@@ -76,7 +76,7 @@ test('centers desktop navigation between the brand and grouped account controls 
       await selectLanguage(page, language);
       await expectDesktopZones(page, true, language);
       const nav = page.locator('.header-inner').getByRole('navigation');
-      await nav.getByRole('link').last().focus();
+      await nav.getByRole('button', { name: copy[language].administration, exact: true }).focus();
       await page.keyboard.press('Tab');
       await expect(page.locator('#language')).toBeFocused();
       await expect(page.locator('#language')).toHaveAccessibleName(
@@ -106,7 +106,8 @@ test('keeps navigation and grouped account controls reachable without overlap on
         await expect(page.getByRole('heading', { name: copy[language].home, exact: true })).toBeVisible();
         const header = page.locator('.header-inner');
         const controls = [
-          ...await header.getByRole('navigation').getByRole('link').all(),
+          header.getByRole('navigation').getByRole('link', { name: copy[language].home, exact: true }),
+          header.getByRole('button', { name: copy[language].administration, exact: true }),
           header.locator('.header-actions').getByRole('button', { name: copy[language].logout, exact: true }),
           header.locator('#language')
         ];
@@ -142,5 +143,77 @@ test('keeps navigation and grouped account controls reachable without overlap on
     await expect(page.locator('#language')).toHaveValue('it');
   } finally {
     await context.close();
+  }
+});
+
+test('uses a native disclosure with keyboard cancellation, outside dismissal and route selection', async ({ page }) => {
+  await login(page);
+  const admin = page.getByRole('button', { name: 'Administration', exact: true });
+  const links = page.locator('#administration-links');
+  await expect(admin).toHaveAttribute('aria-controls', 'administration-links');
+  await expect(admin).toHaveAttribute('aria-expanded', 'false');
+  await expect(links).toBeHidden();
+  await admin.focus();
+  await page.keyboard.press('Enter');
+  await expect(admin).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Tab');
+  await expect(links.getByRole('link', { name: 'Types d’audition', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(links.getByRole('link', { name: 'Lieu d’audition', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(links).toBeHidden();
+  await expect(admin).toBeFocused();
+  await admin.click();
+  await page.getByRole('heading', { name: 'Accueil', exact: true }).click();
+  await expect(links).toBeHidden();
+  await admin.click();
+  await page.locator('#language').focus();
+  await expect(links).toBeHidden();
+  await admin.click();
+  await links.getByRole('link', { name: 'Lieu d’audition', exact: true }).click();
+  await expect(page).toHaveURL(/\/lieux-audition$/);
+  await expect(page.getByRole('heading', { name: 'Lieux d’audition', exact: true })).toBeVisible();
+  await expect(links).toBeHidden();
+  await expect(admin).toHaveAttribute('aria-expanded', 'false');
+  await admin.click();
+  await links.getByRole('link', { name: 'Types d’audition', exact: true }).click();
+  await expect(page).toHaveURL(/\/types-audition$/);
+  await expect(links).toBeHidden();
+});
+
+test('keeps the expanded administration links readable and reachable across languages and widths', async ({ page }) => {
+  await login(page);
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const language of ['fr', 'de', 'it'] as const) {
+      await selectLanguage(page, language);
+      const admin = page.getByRole('button', { name: copy[language].administration, exact: true });
+      await expect(admin).toHaveAttribute('aria-expanded', 'false');
+      await admin.click();
+      const links = page.locator('#administration-links');
+      const names = {
+        fr: ['Types d’audition', 'Lieu d’audition'],
+        de: ['Anhörungstypen', 'Anhörungsort'],
+        it: ['Tipi di audizione', 'Luogo di audizione']
+      }[language];
+      const boxes = [];
+      for (const name of names) {
+        const link = links.getByRole('link', { name, exact: true });
+        const box = await bounds(link);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        await expect(link).toBeInViewport();
+        boxes.push(box);
+      }
+      expect(boxes[0].y + boxes[0].height).toBeLessThanOrEqual(boxes[1].y + 1);
+      expect(await page.evaluate(() =>
+        document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1
+      )).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(links).toBeHidden();
+      await expect(admin).toBeFocused();
+    }
   }
 });

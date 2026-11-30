@@ -10,6 +10,7 @@ async function login(page: Page): Promise<void> {
   await page.getByLabel('Mot de passe', { exact: true }).fill(password!);
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Accueil', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Administration', exact: true }).click();
   await page.getByRole('link', { name: 'Types d’audition', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Types d’audition', exact: true })).toBeVisible();
 }

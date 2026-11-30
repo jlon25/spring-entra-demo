@@ -325,7 +325,7 @@ Le sélecteur de l’en-tête permet de choisir **Français**, **Deutsch** ou **
 
 ## Types d’audition dans Angular
 
-Après connexion, ouvrir **Types d’audition** pour consulter, créer, modifier ou supprimer un type, avec pause de zéro autorisée. Le [guide de l’écran](docs/frontend/hearing-types.md) décrit les tests de validation et le conflit entre deux éditions. L’API doit être démarrée avec le profil PostgreSQL ; V3 accorde le droit SQL de suppression et V4 ajoute l’état actif au démarrage ; les types déjà enregistrés restent actifs. Aucune nouvelle variable n’est nécessaire.
+Après connexion, ouvrir **Administration → Types d’audition** pour consulter, créer, modifier ou supprimer un type, avec pause de zéro autorisée. Le [guide de l’écran](docs/frontend/hearing-types.md) décrit les tests de validation et le conflit entre deux éditions. L’API doit être démarrée avec le profil PostgreSQL ; V3 accorde le droit SQL de suppression et V4 ajoute l’état actif au démarrage ; les types déjà enregistrés restent actifs. Aucune nouvelle variable n’est nécessaire.
 
 La suppression d’un type demande une confirmation explicite et vérifie sa version pour refuser une modification concurrente. Elle est définitive : un revert de l’application ne restaure pas les lignes supprimées. Voir le [guide de l’écran](docs/frontend/hearing-types.md#supprimer-un-type). Reconstruire l’API pour appliquer V3, sans supprimer le volume.
 
@@ -351,7 +351,7 @@ Cette révision ne modifie ni le code, ni `.env`, ni la base : aucune reconstruc
 
 ## Lieux d’audition
 
-Le menu **Lieux** permet de consulter, créer, modifier et supprimer des lieux d’organisation des auditions avec **le libellé uniquement**, conformément au choix retenu. Aucun champ d’adresse, géocodage, réservation ou désactivation n’est ajouté. L’identifiant stable et la version protègent les modifications concurrentes ; les libellés ne sont pas traduits automatiquement et ne sont pas uniques.
+Le sous-menu **Administration → Lieu d’audition** permet de consulter, créer, modifier et supprimer des lieux d’organisation des auditions avec **le libellé uniquement**, conformément au choix retenu. Aucun champ d’adresse, géocodage, réservation ou désactivation n’est ajouté. L’identifiant stable et la version protègent les modifications concurrentes ; les libellés ne sont pas traduits automatiquement et ne sont pas uniques.
 
 La migration V5 crée le référentiel, avec droits `hearing-venues.read` et `hearing-venues.write` distincts. Après sauvegarde, reconstruire API, identité et frontend puis se reconnecter pour recevoir les nouveaux droits, sans supprimer les volumes ni modifier `.env`. Voir le [guide frontend](docs/frontend/hearing-venues.md) et le [contrat API](docs/api/hearing-venues.md).
 
@@ -362,3 +362,6 @@ V6 ajoute les lieux initiaux **Altstätten, Basel, Bern, Boudry, Chiasso, Wabern
 
 
 La suppression d’un lieu d’organisation exige une confirmation et sa version, avec le droit `hearing-venues.write`. V7 accorde le droit SQL DELETE sur les lieux. Une modification concurrente ou une référence protégée empêche la suppression (`409`) ; les futures auditions devront utiliser une clé étrangère restrictive. L’action est définitive, et les lieux initiaux supprimés ne sont pas recréés au redémarrage. Consulter le [parcours de suppression](docs/frontend/hearing-venues.md#supprimer-un-lieu). Sauvegarder avant les essais ; aucun nouveau paramètre `.env`.
+
+
+Le menu central **Administration** regroupe **Types d’audition** et **Lieu d’audition**, avec traductions françaises, allemandes et italiennes. Les sous-menus suivent les droits de consultation ; les commandes de langue et de déconnexion restent à droite. Voir la [navigation d’administration](docs/frontend/hearing-venues.md#navigation-dadministration).

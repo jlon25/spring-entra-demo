@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, ElementRef, HostListener, signal, ViewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './auth.service';
 import { I18nService } from './i18n/i18n.service';
@@ -15,11 +15,23 @@ import { I18nService } from './i18n/i18n.service';
         <nav [attr.aria-label]="i18n.t('app.navigation')">
           @if (auth.authenticated()) {
             <a routerLink="/accueil" routerLinkActive="active" ariaCurrentWhenActive="page">{{ i18n.t('app.home') }}</a>
-            @if (auth.hasScope('hearing-types.read')) {
-              <a routerLink="/types-audition" routerLinkActive="active" ariaCurrentWhenActive="page">{{ i18n.t('app.types') }}</a>
-            }
-            @if (auth.hasScope('hearing-venues.read')) {
-              <a routerLink="/lieux-audition" routerLinkActive="active" ariaCurrentWhenActive="page">{{ i18n.t('app.venues') }}</a>
+            @if (hasAdministration()) {
+              <div #administration class="administration" (keydown.escape)="closeAdministration(true, $event)">
+                <button #administrationButton type="button" class="administration-toggle"
+                  [attr.aria-expanded]="administrationOpen()" aria-controls="administration-links"
+                  (click)="toggleAdministration()">
+                  {{ i18n.t('app.administration') }}
+                  <span aria-hidden="true">{{ administrationOpen() ? '▴' : '▾' }}</span>
+                </button>
+                <ul id="administration-links" class="administration-links" [hidden]="!administrationOpen()">
+                  @if (auth.hasScope('hearing-types.read')) {
+                    <li><a routerLink="/types-audition" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeAdministration()">{{ i18n.t('app.types') }}</a></li>
+                  }
+                  @if (auth.hasScope('hearing-venues.read')) {
+                    <li><a routerLink="/lieux-audition" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeAdministration()">{{ i18n.t('app.venues') }}</a></li>
+                  }
+                </ul>
+              </div>
             }
           } @else {
             <a routerLink="/login" routerLinkActive="active" ariaCurrentWhenActive="page">{{ i18n.t('app.login') }}</a>
@@ -48,8 +60,44 @@ export class AppComponent {
   readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
 
+  readonly administrationOpen = signal(false);
+  @ViewChild('administration') private administration?: ElementRef<HTMLElement>;
+  @ViewChild('administrationButton') private administrationButton?: ElementRef<HTMLButtonElement>;
+
+  hasAdministration(): boolean {
+    return this.auth.authenticated()
+      && (this.auth.hasScope('hearing-types.read') || this.auth.hasScope('hearing-venues.read'));
+  }
+
+  toggleAdministration(): void {
+    if (this.hasAdministration()) this.administrationOpen.update(open => !open);
+  }
+
+  closeAdministration(restoreFocus = false, event?: Event): void {
+    if (!this.administrationOpen()) return;
+    event?.preventDefault();
+    event?.stopPropagation();
+    this.administrationOpen.set(false);
+    if (restoreFocus) this.administrationButton?.nativeElement.focus();
+  }
+
+  @HostListener('document:click', ['$event'])
+  closeOutside(event: MouseEvent): void {
+    if (event.target instanceof Node && !this.administration?.nativeElement.contains(event.target)) {
+      this.closeAdministration();
+    }
+  }
+
+  @HostListener('document:focusin', ['$event'])
+  closeOnFocusOutside(event: FocusEvent): void {
+    if (event.target instanceof Node && !this.administration?.nativeElement.contains(event.target)) {
+      this.closeAdministration();
+    }
+  }
+
   constructor() {
     effect(() => {
+      if (!this.hasAdministration()) this.administrationOpen.set(false);
       if (this.auth.expired()) void this.router.navigate(['/login']);
     });
   }
@@ -59,6 +107,7 @@ export class AppComponent {
   }
 
   logout(): void {
+    this.closeAdministration();
     this.auth.logout();
     void this.router.navigate(['/login']);
   }
