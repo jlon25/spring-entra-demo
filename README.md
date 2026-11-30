@@ -1,6 +1,6 @@
 # spring-entra-demo
 
-API Spring Boot pour un frontend séparé, authentifiée par Bearer JWT via OAuth2 Resource Server. Le frontend Angular séparé propose une connexion locale et un accueil de vérification API. Le profil optionnel `postgres` raccorde l’API à PostgreSQL et expose le référentiel des types d’audition. Microsoft Entra sera intégré ultérieurement.
+API Spring Boot pour un frontend séparé, authentifiée par Bearer JWT via OAuth2 Resource Server. Le frontend Angular séparé propose une connexion locale et un accueil de vérification API. Le profil optionnel `postgres` raccorde l’API à PostgreSQL et expose les référentiels des types et lieux d’audition. Microsoft Entra sera intégré ultérieurement.
 
 ## Prérequis et vérifications
 
@@ -243,7 +243,7 @@ Saisir le mot de passe du simulateur défini dans `.env`, pas celui de SSH. La r
 
 Le [modèle métier révisé](docs/domain/audition-planning.md) place l’audition au centre : référence personnelle externe, langues, minorité, demande d’auditoire, type et lieu sont portés par chaque audition, sans fiche autonome de personne. Il décrit aussi le contexte dossier, les intervenants, disponibilités, préférences et règles de confirmation. Il distingue les règles validées des décisions encore ouvertes et propose les premiers scénarios d’acceptation.
 
-Le frontend Angular est en place sous la responsabilité du [spécialiste Angular](docs/agents/angular-developer.md). L’API des types et sa persistance sont implémentées. Le socle Angular permet la connexion ; l’écran permet maintenant la gestion des types ; les autres fonctions métier restent à développer.
+Le frontend Angular est en place sous la responsabilité du [spécialiste Angular](docs/agents/angular-developer.md). Les API des types et des lieux, leur persistance et leurs écrans Angular FR/DE/IT sont implémentés. Le socle permet la connexion et les référentiels sont accessibles dans Paramètres ; les auditions et les fonctions de planification restent à développer.
 
 Le [découpage de la première tranche](docs/domain/first-slice-hearing-types.md) précise les petites PR prévues pour les types d’audition, PostgreSQL et l’interface Angular, ainsi que les décisions métier encore à confirmer.
 
