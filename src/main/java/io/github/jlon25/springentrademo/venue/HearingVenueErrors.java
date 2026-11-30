@@ -45,7 +45,8 @@ public class HearingVenueErrors {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail referencedVenue(DataIntegrityViolationException exception) {
         for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-            if (cause instanceof SQLException sql && "23503".equals(sql.getSQLState())) {
+            if (cause instanceof SQLException sql
+                    && ("23503".equals(sql.getSQLState()) || "23001".equals(sql.getSQLState()))) {
                 return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                         "The hearing venue is referenced and cannot be removed.");
             }

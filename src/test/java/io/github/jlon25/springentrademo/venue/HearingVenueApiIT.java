@@ -349,9 +349,16 @@ class HearingVenueApiIT {
                     insert.setObject(1, id);
                     insert.executeUpdate();
                 }
+                // PostgreSQL 18 reports ON DELETE RESTRICT as restrict_violation, not foreign_key_violation.
+                try (Connection app = appConnection(); var delete = app.prepareStatement(
+                        "DELETE FROM auditions.hearing_venue WHERE id = ? AND version = 0")) {
+                    delete.setObject(1, id);
+                    assertThatThrownBy(delete::executeUpdate).isInstanceOfSatisfying(SQLException.class,
+                            error -> assertThat(error.getSQLState()).isEqualTo("23001"));
+                }
                 HttpResponse<String> refused = request("DELETE", PATH + "/" + id + "?version=0", null, token(WRITE));
                 assertProblem(refused, 409);
-                assertThat(refused.body()).doesNotContain("23503", "SQLException", "DELETE FROM", fixture);
+                assertThat(refused.body()).doesNotContain("23503", "23001", "SQLException", "DELETE FROM", fixture);
                 assertThat(request("GET", PATH + "/" + id, null, token(READ)).statusCode()).isEqualTo(200);
                 try (var rows = statement.executeQuery("SELECT count(*) FROM " + fixture)) {
                     assertThat(rows.next()).isTrue();
@@ -387,6 +394,18 @@ class HearingVenueApiIT {
                 statement.setLong(3, number(original, "version"));
                 statement.executeUpdate();
             }
+        }
+    }
+
+    @Test
+    void bothForeignKeyAndRestrictViolationsProduceSafeConflicts() {
+        var errors = new HearingVenueErrors();
+        for (String sqlState : List.of("23503", "23001")) {
+            var failure = new org.springframework.dao.DataIntegrityViolationException("Fictitious",
+                    new SQLException("Fictitious", sqlState));
+            var problem = errors.referencedVenue(failure);
+            assertThat(problem.getStatus()).isEqualTo(409);
+            assertThat(problem.getDetail()).isEqualTo("The hearing venue is referenced and cannot be removed.");
         }
     }
 
