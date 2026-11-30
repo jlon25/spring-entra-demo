@@ -29,7 +29,7 @@ Second terminal :
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-Le simulateur écoute uniquement `127.0.0.1:9000`. `GET /jwks` publie la clé publique. **`POST /token`** vérifie les identifiants avant d’émettre un JWT dont la durée est configurée par `DEV_IDENTITY_TOKEN_TTL_SECONDS` (300 secondes par défaut), avec `api.read`, `hearing-types.read` et `hearing-types.write` ; `GET /token` ne délivre plus de jeton (`405`). Les clés privées restent temporaires et aucun jeton ni mot de passe n’est journalisé.
+Le simulateur écoute uniquement `127.0.0.1:9000`. `GET /jwks` publie la clé publique. **`POST /token`** vérifie les identifiants avant d’émettre un JWT dont la durée est configurée par `DEV_IDENTITY_TOKEN_TTL_SECONDS` (300 secondes par défaut), avec `api.read`, `hearing-types.read`, `hearing-types.write`, `hearing-venues.read` et `hearing-venues.write` ; `GET /token` ne délivre plus de jeton (`405`). Les clés privées restent temporaires et aucun jeton ni mot de passe n’est journalisé.
 
 Il s’agit d’un compte de développement unique configuré par `DEV_IDENTITY_USERNAME` (défaut `local-user`) et `DEV_IDENTITY_PASSWORD` (obligatoire, 12 caractères minimum, sans valeur par défaut). Ce compte ne correspond ni à un utilisateur Ubuntu ni à un compte Microsoft. Aucun mot de passe n’est stocké en base ; il reste dans la configuration locale et la mémoire du simulateur. Ne pas réutiliser un vrai mot de passe personnel. Ce mécanisme n’est pas un serveur OAuth ni une authentification de production ; pas de création de compte, MFA, renouvellement ou révocation.
 
@@ -52,6 +52,8 @@ Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: applic
 | `GET /api/message` | JWT valide et autorité `SCOPE_api.read` |
 | `GET /api/hearing-types` et `GET /api/hearing-types/{id}` | Profil `postgres`, droit `hearing-types.read` |
 | `POST /api/hearing-types`, `PUT /api/hearing-types/{id}`, `PUT /api/hearing-types/{id}/status` et `DELETE /api/hearing-types/{id}?version={version}` | Profil `postgres`, droit `hearing-types.write` |
+| `GET /api/hearing-venues` et `GET /api/hearing-venues/{id}` | Profil `postgres`, droit `hearing-venues.read` |
+| `POST /api/hearing-venues` et `PUT /api/hearing-venues/{id}` | Profil `postgres`, droit `hearing-venues.write` |
 | Toute autre route ou méthode | Refusée par défaut |
 
 Jeton absent/invalide : `401`. JWT valide sans scope requis : `403`. Seul RS256 est accepté avec une clé du JWKS configuré. Signature, issuer exact, audience et expiration obligatoire sont vérifiés ; `nbf` est vérifié s’il est présent. Tolérance d’horloge : 60 secondes. Les scopes `scope` ou `scp` deviennent des autorités `SCOPE_…`. L’identité n’accorde pas de permission sans règle explicite.
