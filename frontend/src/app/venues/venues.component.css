@@ -16,6 +16,9 @@ input { box-sizing: border-box; width: 100%; min-width: 0; }
 .form-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
 .error { color: #a02222; }
 @media (max-width: 40rem) {
+  /* Narrow viewports need touch-sized creation, retry and modal controls too,
+     including on desktops whose primary pointer is not reported as coarse. */
+  button { min-width: 2.75rem; min-height: 2.75rem; }
   .actions { width: 3.25rem; }
   th, td { padding: .5rem; }
   .row-action { min-width: 2.75rem; min-height: 2.75rem; padding: .5rem; }
