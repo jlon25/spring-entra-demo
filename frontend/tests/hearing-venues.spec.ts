@@ -264,7 +264,7 @@ test('rejects stale deletion after another editor saves and requires reload and 
     expect((await refresh).status()).toBe(200);
     const dialog = second.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText(label + '-updated', { exact: true })).toBeVisible();
+    await expect(dialog.locator('#venue-delete-warning')).toContainText(label + '-updated');
     await expect(dialog.getByRole('button', { name: 'Annuler', exact: true })).toBeFocused();
     await expect(dialog.getByRole('button', { name: 'Supprimer définitivement', exact: true })).toBeEnabled();
     const retry = writeResponse(second, 'DELETE');
