@@ -58,6 +58,8 @@ test('uses desktop space and keeps the compact mobile table within the page', as
   });
   await login(page);
   const navigation = page.getByRole('navigation', { name: 'Navigation principale' });
+  const administration = navigation.getByRole('button', { name: 'Paramètres', exact: true });
+  await administration.click();
   const typesLink = navigation.getByRole('link', { name: 'Types d’audition', exact: true });
   await typesLink.focus();
   await expect(typesLink).toBeFocused();
@@ -77,7 +79,7 @@ test('uses desktop space and keeps the compact mobile table within the page', as
     expect(Math.abs(main.width - footer.width)).toBeLessThanOrEqual(1);
     expect(tableBox.x).toBeGreaterThanOrEqual(0);
     expect(tableBox.x + tableBox.width).toBeLessThanOrEqual(width + 1);
-    await expect(typesLink).toBeVisible();
+    await expect(administration).toBeVisible();
     await expect(page.locator('header').getByRole('button', { name: 'Se déconnecter', exact: true })).toBeVisible();
     if (width === 1920) {
       expect(main.width).toBeGreaterThanOrEqual(width * 0.8);
@@ -92,7 +94,10 @@ test('uses desktop space and keeps the compact mobile table within the page', as
   await scrollArea.focus();
   await expect(scrollArea).toBeFocused();
   await expectNoPageOverflow(page);
+  await administration.click();
   await typesLink.focus();
+  await page.keyboard.press('Tab');
+  await expect(navigation.getByRole('link', { name: 'Lieu d’audition', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#language')).toBeFocused();
   await page.keyboard.press('Tab');
@@ -117,11 +122,12 @@ test('provides comfortable touch targets without hiding navigation or row action
       } else await route.continue();
     });
     await login(page);
-    await page.getByRole('link', { name: 'Types d’audition', exact: true }).click();
+    await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
+  await page.getByRole('link', { name: 'Types d’audition', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Types d’audition', exact: true })).toBeVisible();
     for (const control of [
       page.getByRole('link', { name: 'Accueil', exact: true }),
-      page.getByRole('link', { name: 'Types d’audition', exact: true }),
+      page.getByRole('button', { name: 'Paramètres', exact: true }),
       page.getByRole('button', { name: 'Se déconnecter', exact: true }),
       page.getByRole('button', { name: 'Nouveau type', exact: true }),
       page.getByRole('button', { name: 'Modifier Fictitious touch type', exact: true }),
@@ -156,6 +162,7 @@ test('shows only labels and named icon actions on mobile while retaining full de
         && new URL(request.url()).pathname.startsWith('/api/hearing-types')) writes++;
   });
   await login(page);
+  await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
   await page.getByRole('link', { name: 'Types d’audition', exact: true }).click();
   const table = page.getByRole('table');
   const edit = page.getByRole('button', { name: 'Modifier ' + label, exact: true });

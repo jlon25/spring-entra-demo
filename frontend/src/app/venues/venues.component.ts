@@ -1,0 +1,299 @@
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, OnInit, signal, ViewChild } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
+import { AuthService } from '../auth.service';
+import { I18nService, type LocalizedMessage } from '../i18n/i18n.service';
+import { HearingVenue, VenuesService } from './venues.service';
+
+@Component({
+  selector: 'app-venues', imports: [ReactiveFormsModule],
+  templateUrl: './venues.component.html', styleUrl: './venues.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class VenuesComponent implements OnInit {
+  readonly auth = inject(AuthService);
+  readonly i18n = inject(I18nService);
+  private readonly api = inject(VenuesService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  @ViewChild('editorDialog') private dialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('editorInput') private input?: ElementRef<HTMLInputElement>;
+  @ViewChild('errorSummary') private summary?: ElementRef<HTMLElement>;
+  @ViewChild('listTitle') private title?: ElementRef<HTMLElement>;
+  private trigger: HTMLElement | null = null;
+  @ViewChild('deleteDialog') private deleteDialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('deleteCancel') private deleteCancel?: ElementRef<HTMLButtonElement>;
+  @ViewChild('deleteSummary') private deleteSummary?: ElementRef<HTMLElement>;
+  private deleteTrigger: HTMLElement | null = null;
+  readonly deletion = signal<HearingVenue | null>(null);
+  readonly deleting = signal(false);
+  readonly deleteReloading = signal(false);
+  readonly deleteBlocked = signal(false);
+  private readonly deleteMessage = signal<LocalizedMessage | null>(null);
+  readonly deleteError = computed(() => this.i18n.message(this.deleteMessage()));
+  private requestId = 0;
+  readonly venues = signal<HearingVenue[]>([]);
+  readonly loading = signal(false);
+  readonly saving = signal(false);
+  readonly reloading = signal(false);
+  readonly conflict = signal(false);
+  readonly serverLabelError = signal(false);
+  readonly editor = signal<{ id: string | null; version: number | null } | null>(null);
+  private readonly loadMessage = signal<LocalizedMessage | null>(null);
+  readonly loadError = computed(() => this.i18n.message(this.loadMessage()));
+  private readonly errorMessage = signal<LocalizedMessage | null>(null);
+  readonly error = computed(() => this.i18n.message(this.errorMessage()));
+  private readonly statusMessage = signal<LocalizedMessage | null>(null);
+  readonly status = computed(() => this.i18n.message(this.statusMessage()));
+  readonly form = new FormGroup({
+    label: new FormControl('', { nonNullable: true, validators: [control => {
+      const value: unknown = control.value;
+      return typeof value === 'string' && value.trim().length > 0 && value.trim().length <= 120
+        ? null : { label: true };
+    }] })
+  });
+  ngOnInit(): void { this.load(); }
+  load(): void {
+    const requestId = ++this.requestId;
+    this.loading.set(true);
+    this.venues.set([]);
+    this.loadMessage.set(null);
+    this.api.list().pipe(
+      finalize(() => { if (requestId === this.requestId) this.loading.set(false); }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: rows => { if (requestId === this.requestId) this.venues.set(rows); },
+      error: (failure: unknown) => { if (requestId === this.requestId) this.loadMessage.set(this.failure(failure)); }
+    });
+  }
+  create(event?: Event): void {
+    if (!this.canOpen() || this.loading()) return;
+    this.capture(event);
+    this.clearFeedback();
+    this.editor.set({ id: null, version: null });
+    this.form.reset({ label: '' });
+    this.focusEditor();
+  }
+  edit(venue: HearingVenue, event?: Event): void {
+    if (!this.canOpen()) return;
+    this.capture(event);
+    this.clearFeedback();
+    this.setEditor(venue);
+    this.focusEditor();
+  }
+  private canOpen(): boolean {
+    return this.auth.hasScope('hearing-venues.write') && !this.editor() && !this.deletion() && !this.saving() && !this.reloading() && !this.deleting() && !this.deleteReloading();
+  }
+  cancel(): void {
+    if (this.saving() || this.reloading()) return;
+    this.closeEditor();
+    this.clearFeedback();
+  }
+  cancelEditorDialog(event: Event): void { event.preventDefault(); this.cancel(); }
+  save(): void {
+    const editor = this.editor();
+    if (!editor || !this.auth.hasScope('hearing-venues.write') || this.saving() || this.reloading() || this.conflict()) return;
+    this.errorMessage.set(null);
+    this.serverLabelError.set(false);
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.errorMessage.set({ key: 'venue.invalid' });
+      this.focusError();
+      return;
+    }
+    const input = { label: this.form.getRawValue().label.trim() };
+    this.saving.set(true);
+    const operation = editor.id === null ? this.api.create(input) : this.api.update(editor.id, input, editor.version!);
+    operation.pipe(finalize(() => this.saving.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: saved => {
+        this.closeEditor();
+        this.statusMessage.set({ key: 'venue.saved', params: { label: saved.label } });
+        this.load();
+      },
+      error: (failure: unknown) => {
+        if (failure instanceof HttpErrorResponse && failure.status === 409) {
+          this.conflict.set(true);
+          this.errorMessage.set({ key: 'venue.conflict' });
+        } else {
+          this.errorMessage.set(this.failure(failure));
+          if (failure instanceof HttpErrorResponse && failure.status === 400) {
+            const body: unknown = failure.error;
+            this.serverLabelError.set(!!body && typeof body === 'object' && 'errors' in body
+              && Array.isArray(body.errors) && body.errors.some((item: unknown) =>
+                !!item && typeof item === 'object' && 'field' in item && item.field === 'label'));
+          }
+        }
+        this.focusError();
+      }
+    });
+  }
+  reloadVersion(): void {
+    const editor = this.editor();
+    if (!editor?.id || this.saving() || this.reloading() || !this.auth.hasScope('hearing-venues.write')) return;
+    this.reloading.set(true);
+    this.errorMessage.set(null);
+    this.api.get(editor.id).pipe(finalize(() => this.reloading.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: current => {
+        this.setEditor(current);
+        this.clearFeedback();
+        this.statusMessage.set({ key: 'venue.reloaded' });
+        this.focusEditor();
+      },
+      error: (failure: unknown) => { this.errorMessage.set(this.failure(failure)); this.focusError(); }
+    });
+  }
+  requestDeletion(venue: HearingVenue, event?: Event): void {
+    if (!this.canOpen() || this.loading()) return;
+    const active = this.title?.nativeElement.ownerDocument.activeElement;
+    this.deleteTrigger = event?.currentTarget instanceof HTMLElement ? event.currentTarget
+      : active instanceof HTMLElement ? active : null;
+    this.clearFeedback();
+    this.deletion.set({ ...venue });
+    this.deleteBlocked.set(false);
+    this.deleteMessage.set(null);
+    this.focusDeletion();
+  }
+  cancelDeletion(): void {
+    if (this.deleting() || this.deleteReloading()) return;
+    this.closeDeletion();
+  }
+  cancelDeleteDialog(event: Event): void { event.preventDefault(); this.cancelDeletion(); }
+  confirmDeletion(): void {
+    const target = this.deletion();
+    if (!target || !this.auth.hasScope('hearing-venues.write') || this.deleting()
+        || this.deleteReloading() || this.deleteBlocked() || this.saving() || this.reloading()) return;
+    this.deleting.set(true);
+    this.deleteMessage.set(null);
+    this.api.remove(target.id, target.version).pipe(
+      finalize(() => this.deleting.set(false)), takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: () => {
+        this.closeDeletion();
+        this.statusMessage.set({ key: 'venue.deleted', params: { label: target.label } });
+        this.load();
+      },
+      error: (failure: unknown) => {
+        if (failure instanceof HttpErrorResponse && failure.status === 404) {
+          this.closeDeletion();
+          this.statusMessage.set({ key: 'venue.deleteMissing' });
+          this.load();
+        } else {
+          if (failure instanceof HttpErrorResponse && failure.status === 409) {
+            this.deleteBlocked.set(true);
+            this.deleteMessage.set({ key: 'venue.deleteConflict' });
+          } else this.deleteMessage.set(this.failure(failure));
+          this.focusDeleteError();
+        }
+      }
+    });
+  }
+  reloadDeletion(): void {
+    const target = this.deletion();
+    if (!target || !this.auth.hasScope('hearing-venues.write') || !this.deleteBlocked()
+        || this.deleting() || this.deleteReloading()) return;
+    this.deleteReloading.set(true);
+    this.deleteMessage.set(null);
+    this.api.get(target.id).pipe(
+      finalize(() => this.deleteReloading.set(false)), takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: current => {
+        this.deletion.set({ ...current });
+        this.deleteBlocked.set(false);
+        this.deleteMessage.set({ key: 'venue.deleteReloaded' });
+        // A successful read never retries DELETE: the user must confirm again.
+        this.focusDeletion();
+      },
+      error: (failure: unknown) => {
+        if (failure instanceof HttpErrorResponse && failure.status === 404) {
+          this.closeDeletion();
+          this.statusMessage.set({ key: 'venue.deleteMissing' });
+          this.load();
+        } else { this.deleteMessage.set(this.failure(failure)); this.focusDeleteError(); }
+      }
+    });
+  }
+  private closeDeletion(): void {
+    this.deleteDialog?.nativeElement.close();
+    this.deletion.set(null);
+    this.deleteBlocked.set(false);
+    this.deleteMessage.set(null);
+    const trigger = this.deleteTrigger;
+    this.deleteTrigger = null;
+    afterNextRender(() => {
+      if (trigger?.isConnected && !trigger.matches(':disabled')) trigger.focus();
+      else this.title?.nativeElement.focus();
+    }, { injector: this.injector });
+  }
+  private focusDeletion(): void {
+    afterNextRender(() => {
+      const dialog = this.deleteDialog?.nativeElement;
+      if (dialog && !dialog.open) dialog.showModal();
+      this.deleteCancel?.nativeElement.focus();
+    }, { injector: this.injector });
+  }
+  private focusDeleteError(): void {
+    afterNextRender(() => this.deleteSummary?.nativeElement.focus(), { injector: this.injector });
+  }
+  private setEditor(venue: HearingVenue): void {
+    this.editor.set({ id: venue.id, version: venue.version });
+    this.form.reset({ label: venue.label });
+  }
+  private clearFeedback(): void {
+    this.errorMessage.set(null); this.statusMessage.set(null);
+    this.conflict.set(false); this.serverLabelError.set(false);
+  }
+  private failure(failure: unknown): LocalizedMessage {
+    if (failure instanceof HttpErrorResponse) {
+      switch (failure.status) {
+        case 0: return { key: 'venue.network' };
+        case 400: return { key: 'venue.badRequest' };
+        case 401: return { key: 'venue.unauthorized' };
+        case 403: return { key: 'venue.forbidden' };
+        case 404: return { key: 'venue.missing' };
+      }
+    }
+    return { key: 'venue.failure' };
+  }
+  trapDialogFocus(event: KeyboardEvent): void {
+    if (event.key !== 'Tab' || !(event.currentTarget instanceof HTMLDialogElement)) return;
+    const dialog = event.currentTarget;
+    const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]'))
+      .filter(control => {
+        const style = getComputedStyle(control);
+        return control.tabIndex >= 0 && !control.matches(':disabled') && control.closest('[hidden], [inert]') === null
+          && style.display !== 'none' && style.visibility !== 'hidden';
+      });
+    const first = controls[0], last = controls[controls.length - 1];
+    const active = dialog.ownerDocument.activeElement;
+    if (!first || !last) { event.preventDefault(); dialog.focus(); }
+    else if (!controls.some(control => control === active)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+    else if (event.shiftKey && active === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
+  }
+  private capture(event?: Event): void {
+    const active = this.title?.nativeElement.ownerDocument.activeElement;
+    this.trigger = event?.currentTarget instanceof HTMLElement ? event.currentTarget : active instanceof HTMLElement ? active : null;
+  }
+  private closeEditor(): void {
+    this.dialog?.nativeElement.close();
+    this.editor.set(null);
+    const trigger = this.trigger;
+    this.trigger = null;
+    afterNextRender(() => {
+      if (trigger?.isConnected && !trigger.matches(':disabled')) trigger.focus();
+      else this.title?.nativeElement.focus();
+    }, { injector: this.injector });
+  }
+  private focusEditor(): void {
+    afterNextRender(() => {
+      const dialog = this.dialog?.nativeElement;
+      if (dialog && !dialog.open) dialog.showModal();
+      this.input?.nativeElement.focus();
+    }, { injector: this.injector });
+  }
+  private focusError(): void {
+    afterNextRender(() => this.summary?.nativeElement.focus(), { injector: this.injector });
+  }
+}

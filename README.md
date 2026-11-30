@@ -29,7 +29,7 @@ Second terminal :
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-Le simulateur écoute uniquement `127.0.0.1:9000`. `GET /jwks` publie la clé publique. **`POST /token`** vérifie les identifiants avant d’émettre un JWT dont la durée est configurée par `DEV_IDENTITY_TOKEN_TTL_SECONDS` (300 secondes par défaut), avec `api.read`, `hearing-types.read` et `hearing-types.write` ; `GET /token` ne délivre plus de jeton (`405`). Les clés privées restent temporaires et aucun jeton ni mot de passe n’est journalisé.
+Le simulateur écoute uniquement `127.0.0.1:9000`. `GET /jwks` publie la clé publique. **`POST /token`** vérifie les identifiants avant d’émettre un JWT dont la durée est configurée par `DEV_IDENTITY_TOKEN_TTL_SECONDS` (300 secondes par défaut), avec `api.read`, `hearing-types.read`, `hearing-types.write`, `hearing-venues.read` et `hearing-venues.write` ; `GET /token` ne délivre plus de jeton (`405`). Les clés privées restent temporaires et aucun jeton ni mot de passe n’est journalisé.
 
 Il s’agit d’un compte de développement unique configuré par `DEV_IDENTITY_USERNAME` (défaut `local-user`) et `DEV_IDENTITY_PASSWORD` (obligatoire, 12 caractères minimum, sans valeur par défaut). Ce compte ne correspond ni à un utilisateur Ubuntu ni à un compte Microsoft. Aucun mot de passe n’est stocké en base ; il reste dans la configuration locale et la mémoire du simulateur. Ne pas réutiliser un vrai mot de passe personnel. Ce mécanisme n’est pas un serveur OAuth ni une authentification de production ; pas de création de compte, MFA, renouvellement ou révocation.
 
@@ -41,7 +41,7 @@ python3 dev/compose_smoke.py
 
 Le script utilise les ports par défaut et `local-user`. Pour un autre compte, exporter `DEV_IDENTITY_USERNAME`. La CI fournit un mot de passe éphémère par variable d’environnement ; en terminal il est demandé si cette variable n’est pas définie. Le script ne charge pas `.env` : pour un utilisateur autre que `local-user`, exporter `DEV_IDENTITY_USERNAME` dans le terminal de test.
 
-Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: application/json`, objet avec uniquement les champs texte `username` et `password`. Réponse valide : `200` avec `access_token`, `token_type: Bearer`, `expires_in` (durée configurée en secondes) et `scope: api.read hearing-types.read hearing-types.write`. Mauvais identifiants : `401` générique sans jeton. Les entrées mal formées sont rejetées. Le client ne peut choisir ni sujet, audience ni scope.
+Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: application/json`, objet avec uniquement les champs texte `username` et `password`. Réponse valide : `200` avec `access_token`, `token_type: Bearer`, `expires_in` (durée configurée en secondes) et `scope: api.read hearing-types.read hearing-types.write hearing-venues.read hearing-venues.write`. Mauvais identifiants : `401` générique sans jeton. Les entrées mal formées sont rejetées. Le client ne peut choisir ni sujet, audience ni scope.
 
 
 ## Contrat de sécurité
@@ -52,6 +52,8 @@ Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: applic
 | `GET /api/message` | JWT valide et autorité `SCOPE_api.read` |
 | `GET /api/hearing-types` et `GET /api/hearing-types/{id}` | Profil `postgres`, droit `hearing-types.read` |
 | `POST /api/hearing-types`, `PUT /api/hearing-types/{id}`, `PUT /api/hearing-types/{id}/status` et `DELETE /api/hearing-types/{id}?version={version}` | Profil `postgres`, droit `hearing-types.write` |
+| `GET /api/hearing-venues` et `GET /api/hearing-venues/{id}` | Profil `postgres`, droit `hearing-venues.read` |
+| `POST /api/hearing-venues`, `PUT /api/hearing-venues/{id}` et `DELETE /api/hearing-venues/{id}?version={version}` | Profil `postgres`, droit `hearing-venues.write` |
 | Toute autre route ou méthode | Refusée par défaut |
 
 Jeton absent/invalide : `401`. JWT valide sans scope requis : `403`. Seul RS256 est accepté avec une clé du JWKS configuré. Signature, issuer exact, audience et expiration obligatoire sont vérifiés ; `nbf` est vérifié s’il est présent. Tolérance d’horloge : 60 secondes. Les scopes `scope` ou `scp` deviennent des autorités `SCOPE_…`. L’identité n’accorde pas de permission sans règle explicite.
@@ -323,7 +325,7 @@ Le sélecteur de l’en-tête permet de choisir **Français**, **Deutsch** ou **
 
 ## Types d’audition dans Angular
 
-Après connexion, ouvrir **Types d’audition** pour consulter, créer, modifier ou supprimer un type, avec pause de zéro autorisée. Le [guide de l’écran](docs/frontend/hearing-types.md) décrit les tests de validation et le conflit entre deux éditions. L’API doit être démarrée avec le profil PostgreSQL ; V3 accorde le droit SQL de suppression et V4 ajoute l’état actif au démarrage ; les types déjà enregistrés restent actifs. Aucune nouvelle variable n’est nécessaire.
+Après connexion, ouvrir **Paramètres → Types d’audition** pour consulter, créer, modifier ou supprimer un type, avec pause de zéro autorisée. Le [guide de l’écran](docs/frontend/hearing-types.md) décrit les tests de validation et le conflit entre deux éditions. L’API doit être démarrée avec le profil PostgreSQL ; V3 accorde le droit SQL de suppression et V4 ajoute l’état actif au démarrage ; les types déjà enregistrés restent actifs. Aucune nouvelle variable n’est nécessaire.
 
 La suppression d’un type demande une confirmation explicite et vérifie sa version pour refuser une modification concurrente. Elle est définitive : un revert de l’application ne restaure pas les lignes supprimées. Voir le [guide de l’écran](docs/frontend/hearing-types.md#supprimer-un-type). Reconstruire l’API pour appliquer V3, sans supprimer le volume.
 
@@ -341,8 +343,25 @@ La désactivation conserve le type et permettra de l’exclure des nouvelles aud
 
 ## Prochaine tranche : lieux puis auditions
 
-Le [cadrage révisé](docs/domain/next-slice-auditions.md) remplace la proposition de référentiel `heard_person` de la PR #32, non fusionnée. La suite proposée est un référentiel des lieux administrables, puis la création d’auditions à organiser, sans planification automatique immédiate.
+Le [cadrage révisé](docs/domain/next-slice-auditions.md) remplace la proposition de référentiel `heard_person` de la PR #32, non fusionnée. La tranche des lieux administrables est décrite ci-dessous ; la création d’auditions à organiser viendra ensuite, sans planification automatique immédiate.
 
 La demande d’auditoire provient de la personne auditionnée : `FEMALE` impose des femmes pour tous les intervenants présents, défenseur compris ; `MALE` impose des hommes ; `UNSPECIFIED` n’impose aucune contrainte de genre. Elle prime sur les préférences et sera contrôlée par le backend avant proposition et confirmation. Ces contrôles futurs ne sont pas encore livrés.
 
 Cette révision ne modifie ni le code, ni `.env`, ni la base : aucune reconstruction Docker n’est nécessaire pour lire le nouveau cadrage. Si l’ancienne branche de la PR #32 a appliqué une migration V5 sur ta VM, conserver la base et l’historique Flyway et examiner cette situation avant une prochaine migration ; ne pas supprimer de volume ni forcer une réparation automatique.
+
+## Lieux d’audition
+
+Le sous-menu **Paramètres → Lieu d’audition** permet de consulter, créer, modifier et supprimer des lieux d’organisation des auditions avec **le libellé uniquement**, conformément au choix retenu. Aucun champ d’adresse, géocodage, réservation ou désactivation n’est ajouté. L’identifiant stable et la version protègent les modifications concurrentes ; les libellés ne sont pas traduits automatiquement et ne sont pas uniques.
+
+La migration V5 crée le référentiel, avec droits `hearing-venues.read` et `hearing-venues.write` distincts. Après sauvegarde, reconstruire API, identité et frontend puis se reconnecter pour recevoir les nouveaux droits, sans supprimer les volumes ni modifier `.env`. Voir le [guide frontend](docs/frontend/hearing-venues.md) et le [contrat API](docs/api/hearing-venues.md).
+
+L’ancienne PR #32 de personnes autonomes n’a pas été déployée sur la VM, selon la confirmation du 30 novembre 2026. La migration des lieux part de V4 ; toute autre base ayant exécuté l’ancienne V5 exige un diagnostic préalable, sans réparation ou suppression automatique.
+
+
+V6 ajoute les lieux initiaux **Altstätten, Basel, Bern, Boudry, Chiasso, Wabern et Zürich**. Elle complète les libellés manquants sans modifier les lieux déjà présents à l’identique ; V5 reste inchangée pour les installations ayant déjà testé cette PR. Les lieux de résidence des interprètes seront traités séparément plus tard pour le calcul des trajets.
+
+
+La suppression d’un lieu d’organisation exige une confirmation et sa version, avec le droit `hearing-venues.write`. V7 accorde le droit SQL DELETE sur les lieux. Une modification concurrente ou une référence protégée empêche la suppression (`409`) ; les futures auditions devront utiliser une clé étrangère restrictive. L’action est définitive, et les lieux initiaux supprimés ne sont pas recréés au redémarrage. Consulter le [parcours de suppression](docs/frontend/hearing-venues.md#supprimer-un-lieu). Sauvegarder avant les essais ; aucun nouveau paramètre `.env`.
+
+
+Le menu central **Paramètres** regroupe **Types d’audition** et **Lieu d’audition**, avec traductions françaises, allemandes et italiennes. Les sous-menus suivent les droits de consultation ; les commandes de langue et de déconnexion restent à droite. Voir la [navigation des paramètres](docs/frontend/hearing-venues.md#navigation-des-paramètres).

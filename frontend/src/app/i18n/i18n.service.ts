@@ -3,6 +3,8 @@ import { computed, inject, Injectable, InjectionToken, signal } from '@angular/c
 import { commonTranslations } from './common-translations';
 import { hearingTranslations } from '../hearing-types/hearing-translations';
 
+import { venueTranslations } from '../venues/venue-translations';
+
 export type Language = 'fr' | 'de' | 'it';
 export const LANGUAGE_STORAGE_KEY = 'auditions.ui.language';
 export const LANGUAGE_STORAGE = new InjectionToken<Pick<Storage, 'getItem' | 'setItem'> | null>(
@@ -15,11 +17,11 @@ export const LANGUAGE_STORAGE = new InjectionToken<Pick<Storage, 'getItem' | 'se
   }
 );
 
-const fr = { ...commonTranslations.fr, ...hearingTranslations.fr };
+const fr = { ...commonTranslations.fr, ...hearingTranslations.fr, ...venueTranslations.fr };
 export type TranslationKey = keyof typeof fr;
 const translations: Record<Language, Record<TranslationKey, string>> = {
-  fr, de: { ...commonTranslations.de, ...hearingTranslations.de },
-  it: { ...commonTranslations.it, ...hearingTranslations.it }
+  fr, de: { ...commonTranslations.de, ...hearingTranslations.de, ...venueTranslations.de },
+  it: { ...commonTranslations.it, ...hearingTranslations.it, ...venueTranslations.it }
 };
 export type TranslationParams = Readonly<Record<string, string | number>>;
 export interface LocalizedMessage {

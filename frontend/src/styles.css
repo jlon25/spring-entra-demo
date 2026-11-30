@@ -74,3 +74,19 @@ footer { margin-block: 2rem; color: #425868; }
 
 .language-picker { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
 .language-picker select { font: inherit; min-height: 2.75rem; max-width: 100%; padding: .375rem .5rem; border: 1px solid #9ab9c9; border-radius: .25rem; color: #172b3a; background: white; }
+
+/* Native disclosure navigation: links keep their normal tab order. */
+.administration { position: relative; min-width: 0; max-width: 100%; }
+.administration-toggle { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.administration-links { list-style: none; padding: .5rem; margin: .5rem 0 0; width: 100%; max-width: 100%; background: #153b50; border: 1px solid #668697; border-radius: .25rem; }
+.administration-links[hidden] { display: none; }
+.administration-links a { display: flex; width: 100%; min-height: 2.75rem; padding: .5rem; overflow-wrap: anywhere; }
+.administration-links a:hover, .administration-links a.active { background: #24566d; }
+@media (min-width: 75rem) {
+  .administration-links { position: absolute; z-index: 5; inset-inline-start: 50%; transform: translateX(-50%); width: 19rem; max-width: calc(100vw - 2 * var(--page-gutter)); box-shadow: 0 .25rem .75rem #102c4033; }
+}
+@media (max-width: 40rem) {
+  header nav a, header button { min-height: 2.75rem; min-width: 2.75rem; }
+}
+
+.settings-icon { width: 1.25rem; height: 1.25rem; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
