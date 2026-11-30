@@ -20,7 +20,7 @@ async function openVenues(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Lieux d’audition', exact: true })).toBeVisible();
 }
 
-function writeResponse(page: Page, method: 'POST' | 'PUT'): Promise<Response> {
+function writeResponse(page: Page, method: 'POST' | 'PUT' | 'DELETE'): Promise<Response> {
   return page.waitForResponse(response => response.request().method() === method
     && /^\/api\/hearing-venues(?:\/[^/]+)?$/.test(new URL(response.url()).pathname));
 }
@@ -133,7 +133,9 @@ for (const language of ['de', 'it'] as const) {
     await expect(page.getByRole('heading', { name: copy[language].heading, exact: true })).toBeVisible();
     const editName = language === 'de' ? label + ' bearbeiten' : 'Modifica ' + label;
     const edit = page.getByRole('button', { name: editName, exact: true });
-    for (const control of [edit, page.getByRole('button', { name: copy[language].create, exact: true })]) {
+    const removeName = language === 'de' ? label + ' löschen' : 'Elimina ' + label;
+    const remove = page.getByRole('button', { name: removeName, exact: true });
+    for (const control of [edit, remove, page.getByRole('button', { name: copy[language].create, exact: true })]) {
       await control.scrollIntoViewIfNeeded();
       const box = await control.boundingBox();
       if (!box) throw new Error('Venue touch action is not rendered');
@@ -143,7 +145,18 @@ for (const language of ['de', 'it'] as const) {
     expect(await page.evaluate(() =>
       document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1
     )).toBe(true);
-    await expect(edit.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+    for (const action of [edit, remove]) {
+      await expect(action.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+      await expect(action.locator('svg')).toHaveAttribute('focusable', 'false');
+    }
+    const editBox = await edit.boundingBox();
+    const removeBox = await remove.boundingBox();
+    if (!editBox || !removeBox) throw new Error('Venue row actions are not rendered');
+    const gap = Math.max(removeBox.x - editBox.x - editBox.width,
+      editBox.x - removeBox.x - removeBox.width,
+      removeBox.y - editBox.y - editBox.height,
+      editBox.y - removeBox.y - removeBox.height);
+    expect(gap).toBeGreaterThanOrEqual(7);
     await edit.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog');
@@ -163,5 +176,106 @@ for (const language of ['de', 'it'] as const) {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(edit).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(remove).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
+    const cancelName = language === 'de' ? 'Abbrechen' : 'Annulla';
+    await expect(dialog.getByRole('button', { name: cancelName, exact: true })).toBeFocused();
+    for (const key of ['Shift+Tab', 'Tab', 'Tab']) {
+      await page.keyboard.press(key);
+      await expect.poll(() => dialog.evaluate(element => element.contains(document.activeElement))).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(remove).toBeFocused();
+    await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
   });
 }
+
+test('requires confirmation, allows keyboard cancellation and deletes persistently', async ({ page }) => {
+  const label = 'Fictitious-venue-delete-' + Date.now();
+  let deletes = 0;
+  page.on('request', request => {
+    if (request.method() === 'DELETE'
+        && new URL(request.url()).pathname.startsWith('/api/hearing-venues/')) deletes++;
+  });
+  await login(page);
+  await openVenues(page);
+  const created = await createVenue(page, label);
+  const initial = await created.json();
+  const remove = page.getByRole('button', { name: 'Supprimer ' + label, exact: true });
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Annuler', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(remove).toBeFocused();
+  expect(deletes).toBe(0);
+  await remove.click();
+  await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(remove).toBeVisible();
+  expect(deletes).toBe(0);
+  await remove.click();
+  const response = writeResponse(page, 'DELETE');
+  await dialog.getByRole('button', { name: 'Supprimer définitivement', exact: true }).click();
+  const deleted = await response;
+  expect(deleted.status()).toBe(204);
+  const url = new URL(deleted.request().url());
+  expect(url.pathname).toBe('/api/hearing-venues/' + initial.id);
+  expect(url.searchParams.get('version')).toBe('0');
+  expect(deletes).toBe(1);
+  await expect(dialog).toBeHidden();
+  await expect(remove).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Lieux d’audition', exact: true })).toBeVisible();
+  await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeHidden();
+});
+
+test('rejects stale deletion after another editor saves and requires reload and a new confirmation', async ({ page }) => {
+  const label = 'Fictitious-venue-stale-delete-' + Date.now();
+  await login(page);
+  await openVenues(page);
+  await createVenue(page, label);
+  const second = await page.context().newPage();
+  try {
+    await login(second);
+    await openVenues(second);
+    await second.getByRole('button', { name: 'Supprimer ' + label, exact: true }).click();
+    await expect(second.getByRole('dialog')).toBeVisible();
+    await page.getByRole('button', { name: 'Modifier ' + label, exact: true }).click();
+    await page.getByLabel('Libellé', { exact: true }).fill(label + '-updated');
+    const update = writeResponse(page, 'PUT');
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    expect((await update).status()).toBe(200);
+    const stale = writeResponse(second, 'DELETE');
+    await second.getByRole('button', { name: 'Supprimer définitivement', exact: true }).click();
+    const refused = await stale;
+    expect(refused.status()).toBe(409);
+    expect(new URL(refused.request().url()).searchParams.get('version')).toBe('0');
+    await expect(second.getByRole('dialog')).toBeVisible();
+    await expect(second.getByRole('button', { name: 'Supprimer définitivement', exact: true })).toBeDisabled();
+    const refresh = second.waitForResponse(response => response.request().method() === 'GET'
+      && /^\/api\/hearing-venues\/[^/]+$/.test(new URL(response.url()).pathname));
+    await second.getByRole('button', { name: 'Recharger la version serveur', exact: true }).click();
+    expect((await refresh).status()).toBe(200);
+    const dialog = second.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(label + '-updated', { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Annuler', exact: true })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Supprimer définitivement', exact: true })).toBeEnabled();
+    const retry = writeResponse(second, 'DELETE');
+    await second.getByRole('button', { name: 'Supprimer définitivement', exact: true }).click();
+    const deleted = await retry;
+    expect(deleted.status()).toBe(204);
+    expect(new URL(deleted.request().url()).searchParams.get('version')).toBe('1');
+    await second.reload();
+    await expect(second.getByRole('heading', { name: 'Lieux d’audition', exact: true })).toBeVisible();
+    await expect(second.getByRole('rowheader', { name: label + '-updated', exact: true })).toBeHidden();
+  } finally {
+    await second.close();
+  }
+});

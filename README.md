@@ -53,7 +53,7 @@ Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: applic
 | `GET /api/hearing-types` et `GET /api/hearing-types/{id}` | Profil `postgres`, droit `hearing-types.read` |
 | `POST /api/hearing-types`, `PUT /api/hearing-types/{id}`, `PUT /api/hearing-types/{id}/status` et `DELETE /api/hearing-types/{id}?version={version}` | Profil `postgres`, droit `hearing-types.write` |
 | `GET /api/hearing-venues` et `GET /api/hearing-venues/{id}` | Profil `postgres`, droit `hearing-venues.read` |
-| `POST /api/hearing-venues` et `PUT /api/hearing-venues/{id}` | Profil `postgres`, droit `hearing-venues.write` |
+| `POST /api/hearing-venues`, `PUT /api/hearing-venues/{id}` et `DELETE /api/hearing-venues/{id}?version={version}` | Profil `postgres`, droit `hearing-venues.write` |
 | Toute autre route ou méthode | Refusée par défaut |
 
 Jeton absent/invalide : `401`. JWT valide sans scope requis : `403`. Seul RS256 est accepté avec une clé du JWKS configuré. Signature, issuer exact, audience et expiration obligatoire sont vérifiés ; `nbf` est vérifié s’il est présent. Tolérance d’horloge : 60 secondes. Les scopes `scope` ou `scp` deviennent des autorités `SCOPE_…`. L’identité n’accorde pas de permission sans règle explicite.
@@ -351,7 +351,7 @@ Cette révision ne modifie ni le code, ni `.env`, ni la base : aucune reconstruc
 
 ## Lieux d’audition
 
-Le menu **Lieux** permet de consulter, créer et modifier des lieux d’organisation des auditions avec **le libellé uniquement**, conformément au choix retenu. Aucun champ d’adresse, géocodage, réservation, suppression ou désactivation n’est ajouté. L’identifiant stable et la version protègent les modifications concurrentes ; les libellés ne sont pas traduits automatiquement et ne sont pas uniques.
+Le menu **Lieux** permet de consulter, créer, modifier et supprimer des lieux d’organisation des auditions avec **le libellé uniquement**, conformément au choix retenu. Aucun champ d’adresse, géocodage, réservation ou désactivation n’est ajouté. L’identifiant stable et la version protègent les modifications concurrentes ; les libellés ne sont pas traduits automatiquement et ne sont pas uniques.
 
 La migration V5 crée le référentiel, avec droits `hearing-venues.read` et `hearing-venues.write` distincts. Après sauvegarde, reconstruire API, identité et frontend puis se reconnecter pour recevoir les nouveaux droits, sans supprimer les volumes ni modifier `.env`. Voir le [guide frontend](docs/frontend/hearing-venues.md) et le [contrat API](docs/api/hearing-venues.md).
 
@@ -359,3 +359,6 @@ L’ancienne PR #32 de personnes autonomes n’a pas été déployée sur la VM,
 
 
 V6 ajoute les lieux initiaux **Altstätten, Basel, Bern, Boudry, Chiasso, Wabern et Zürich**. Elle complète les libellés manquants sans modifier les lieux déjà présents à l’identique ; V5 reste inchangée pour les installations ayant déjà testé cette PR. Les lieux de résidence des interprètes seront traités séparément plus tard pour le calcul des trajets.
+
+
+La suppression d’un lieu d’organisation exige une confirmation et sa version, avec le droit `hearing-venues.write`. V7 accorde le droit SQL DELETE sur les lieux. Une modification concurrente ou une référence protégée empêche la suppression (`409`) ; les futures auditions devront utiliser une clé étrangère restrictive. L’action est définitive, et les lieux initiaux supprimés ne sont pas recréés au redémarrage. Consulter le [parcours de suppression](docs/frontend/hearing-venues.md#supprimer-un-lieu). Sauvegarder avant les essais ; aucun nouveau paramètre `.env`.

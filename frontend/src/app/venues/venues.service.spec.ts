@@ -26,6 +26,13 @@ describe('Venues HTTP contract', () => {
     expect(request.request.body).toEqual({ label: 'Lieu fictif' });
     request.flush(row);
   });
+  it('deletes only the captured version and accepts an empty 204', () => {
+    api.remove(row.id, row.version).subscribe(value => expect(value).toBeNull());
+    const request = http.expectOne('/api/hearing-venues/' + row.id + '?version=2');
+    expect(request.request.method).toBe('DELETE');
+    expect(request.request.body).toBeNull();
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
   it('puts the captured version and excludes extra input fields', () => {
     api.update(row.id, { ...row, label: '  Nouveau  ' }, 2).subscribe();
     const request = http.expectOne('/api/hearing-venues/' + row.id);

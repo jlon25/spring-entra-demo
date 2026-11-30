@@ -1,5 +1,15 @@
 // UI messages only; venue labels are business data and are never translated.
 const fr = {
+  "venue.delete": "Supprimer",
+  "venue.deleteName": "Supprimer {label}",
+  "venue.deleteTitle": "Supprimer un lieu",
+  "venue.deleteWarning": "Supprimer définitivement le lieu « {label} » ? Cette action est irréversible.",
+  "venue.deleteConfirm": "Supprimer définitivement",
+  "venue.deleting": "Suppression…",
+  "venue.deleted": "Lieu « {label} » supprimé.",
+  "venue.deleteMissing": "Ce lieu n’existe plus. La liste a été actualisée.",
+  "venue.deleteConflict": "Ce lieu a été modifié ou est utilisé par une audition et ne peut pas être supprimé. Rechargez sa version avant toute nouvelle confirmation.",
+  "venue.deleteReloaded": "Version serveur rechargée. Vérifiez le lieu puis confirmez à nouveau sa suppression.",
   "venue.title": "Lieux d’audition",
   "venue.intro": "Gérez les lieux disponibles pour les auditions.",
   "venue.new": "Nouveau lieu",
@@ -33,6 +43,16 @@ const fr = {
 } as const;
 type VenueKey = keyof typeof fr;
 const de = {
+  "venue.delete": "Löschen",
+  "venue.deleteName": "{label} löschen",
+  "venue.deleteTitle": "Ort löschen",
+  "venue.deleteWarning": "Ort «{label}» endgültig löschen? Dieser Vorgang kann nicht rückgängig gemacht werden.",
+  "venue.deleteConfirm": "Endgültig löschen",
+  "venue.deleting": "Wird gelöscht…",
+  "venue.deleted": "Ort «{label}» gelöscht.",
+  "venue.deleteMissing": "Dieser Ort existiert nicht mehr. Die Liste wurde aktualisiert.",
+  "venue.deleteConflict": "Dieser Ort wurde geändert oder wird für eine Anhörung verwendet und kann nicht gelöscht werden. Laden Sie vor einer erneuten Bestätigung seine Version neu.",
+  "venue.deleteReloaded": "Serverversion neu geladen. Prüfen Sie den Ort und bestätigen Sie die Löschung erneut.",
   "venue.title": "Anhörungsorte",
   "venue.intro": "Verwalten Sie die verfügbaren Anhörungsorte.",
   "venue.new": "Neuer Ort",
@@ -65,6 +85,16 @@ const de = {
   "venue.failure": "Der Vorgang ist fehlgeschlagen. Versuchen Sie es später erneut."
 } satisfies Record<VenueKey, string>;
 const it = {
+  "venue.delete": "Elimina",
+  "venue.deleteName": "Elimina {label}",
+  "venue.deleteTitle": "Elimina un luogo",
+  "venue.deleteWarning": "Eliminare definitivamente il luogo «{label}»? Questa azione è irreversibile.",
+  "venue.deleteConfirm": "Elimina definitivamente",
+  "venue.deleting": "Eliminazione…",
+  "venue.deleted": "Luogo «{label}» eliminato.",
+  "venue.deleteMissing": "Questo luogo non esiste più. L’elenco è stato aggiornato.",
+  "venue.deleteConflict": "Questo luogo è stato modificato o è utilizzato da un’audizione e non può essere eliminato. Ricarica la versione prima di confermare nuovamente.",
+  "venue.deleteReloaded": "Versione del server ricaricata. Verifica il luogo e conferma nuovamente l’eliminazione.",
   "venue.title": "Luoghi di audizione",
   "venue.intro": "Gestisci i luoghi disponibili per le audizioni.",
   "venue.new": "Nuovo luogo",

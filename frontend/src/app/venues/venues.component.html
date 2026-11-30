@@ -2,7 +2,7 @@
   <h1 #listTitle tabindex="-1">{{ i18n.t('venue.title') }}</h1>
   <p>{{ i18n.t('venue.intro') }}</p>
   @if (auth.hasScope('hearing-venues.write')) {
-    <button type="button" (click)="create($event)" [disabled]="loading() || editor() !== null">{{ i18n.t('venue.new') }}</button>
+    <button type="button" (click)="create($event)" [disabled]="loading() || editor() !== null || deletion() !== null">{{ i18n.t('venue.new') }}</button>
   } @else { <p>{{ i18n.t('venue.readonly') }}</p> }
   @if (status()) { <p role="status">{{ status() }}</p> }
   @if (loading()) { <p role="status">{{ i18n.t('venue.loading') }}</p> }
@@ -20,12 +20,19 @@
         @for (venue of venues(); track venue.id) {
           <tr><th scope="row">{{ venue.label }}</th>
             @if (auth.hasScope('hearing-venues.write')) {
-              <td class="actions"><button type="button" class="row-action" (click)="edit(venue, $event)"
-                [disabled]="editor() !== null" [attr.aria-label]="i18n.t('venue.editName', { label: venue.label })"
+              <td class="actions"><div class="row-actions"><button type="button" class="row-action" (click)="edit(venue, $event)"
+                [disabled]="editor() !== null || deletion() !== null" [attr.aria-label]="i18n.t('venue.editName', { label: venue.label })"
                 [title]="i18n.t('venue.editName', { label: venue.label })">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m16 3 5 5-12 12-6 1 1-6Z M14 5l5 5" /></svg>
                 <span class="action-label">{{ i18n.t('venue.edit') }}</span>
-              </button></td>
+              </button>
+              <button type="button" class="row-action destructive" (click)="requestDeletion(venue, $event)"
+                [disabled]="editor() !== null || deletion() !== null"
+                [attr.aria-label]="i18n.t('venue.deleteName', { label: venue.label })"
+                [title]="i18n.t('venue.deleteName', { label: venue.label })">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" /></svg>
+                <span class="action-label">{{ i18n.t('venue.delete') }}</span>
+              </button></div></td>
             }
           </tr>
         }
@@ -52,5 +59,21 @@
         <button type="button" (click)="cancel()" [disabled]="saving() || reloading()">{{ i18n.t('venue.cancel') }}</button>
       </div>
     </form>
+  </dialog>
+}
+
+@if (deletion(); as target) {
+  <dialog #deleteDialog aria-labelledby="venue-delete-title" aria-describedby="venue-delete-warning"
+    (cancel)="cancelDeleteDialog($event)" (keydown)="trapDialogFocus($event)" [attr.aria-busy]="deleting() || deleteReloading()">
+    <h2 id="venue-delete-title">{{ i18n.t('venue.deleteTitle') }}</h2>
+    <p id="venue-delete-warning">{{ i18n.t('venue.deleteWarning', { label: target.label }) }}</p>
+    @if (deleteError()) { <p #deleteSummary role="alert" tabindex="-1">{{ deleteError() }}</p> }
+    @if (deleteBlocked()) {
+      <button type="button" (click)="reloadDeletion()" [disabled]="deleting() || deleteReloading()">{{ i18n.t(deleteReloading() ? 'venue.reloading' : 'venue.reload') }}</button>
+    }
+    <div class="form-actions">
+      <button #deleteCancel type="button" (click)="cancelDeletion()" [disabled]="deleting() || deleteReloading()">{{ i18n.t('venue.cancel') }}</button>
+      <button type="button" class="destructive" (click)="confirmDeletion()" [disabled]="deleting() || deleteReloading() || deleteBlocked()">{{ i18n.t(deleting() ? 'venue.deleting' : 'venue.deleteConfirm') }}</button>
+    </div>
   </dialog>
 }

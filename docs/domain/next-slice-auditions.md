@@ -42,14 +42,14 @@ Avant cette étape, définir date de référence (notamment date de l’audition
 
 | Ordre | Tranche | Périmètre et critères de fin |
 | --- | --- | --- |
-| 1 | Référentiel des lieux | Périmètre retenu le 30 novembre 2026 : libellé uniquement, avec identifiant stable et version techniques ; création, consultation et modification. Voir le [contrat API](../api/hearing-venues.md) et le [guide frontend](../frontend/hearing-venues.md). Aucune adresse, suppression, désactivation ou réservation. |
+| 1 | Référentiel des lieux | Périmètre retenu le 30 novembre 2026 : libellé uniquement, avec identifiant stable et version techniques ; création, consultation, modification et suppression avec contrôle de version. Voir le [contrat API](../api/hearing-venues.md) et le [guide frontend](../frontend/hearing-venues.md). Aucune adresse, désactivation ou réservation. |
 | 2 | Audition à organiser | Arrêter le contrat des attributs, créer/lire/modifier une audition référencée par UID ; lieux et types valides, types actifs pour une nouvelle audition, erreurs et version. Aucun créneau ou intervenant affecté automatiquement. |
 | 3 | Intervenants et compétences | Rôle unique, informations nécessaires au contrôle d’auditoire, combinaisons et niveaux linguistiques définis avec le métier. Définir aussi le contexte dossier avant la préférence du défenseur. |
 | 4 | Disponibilités | Intervalles, fuseaux et contraintes explicites ; pas de moteur spéculatif avant définition des règles. |
 | 5 | Propositions puis confirmation | Construire des combinaisons conformes, les afficher sans réservation, revalider atomiquement au backend. Tester les confirmations concurrentes. |
 | Ultérieur | Imports et exports | Formats, rapprochement, aperçu d’erreurs, calcul du statut et données minimisées ; aucune identité civile stockée. |
 
-L’utilisateur a retenu le libellé seul pour la première version des lieux. L’identifiant technique et la version assurent la stabilité et la concurrence ; la localisation géographique reste hors périmètre. La politique de désactivation et de suppression d’un lieu référencé devra être définie avant son utilisation par des auditions. Cette tranche n’introduit donc aucune de ces actions.
+L’utilisateur a retenu le libellé seul pour la première version des lieux. L’identifiant technique et la version assurent la stabilité et la concurrence ; la localisation géographique reste hors périmètre. La suppression physique exige une confirmation et une version actuelle ; elle est définitive. Les futures auditions devront référencer les lieux par une clé étrangère restrictive sans cascade, afin de refuser la suppression d’un lieu référencé. La politique pour un lieu indisponible et l’éventuelle désactivation restent à définir avant cette intégration.
 
 Le dossier reste le contexte de continuité du défenseur : le numéro personnel ne suffit pas à décider qu’un même défenseur doit suivre tous les dossiers. Aucun lien vers une table personne autonome n’est requis par ce cadrage.
 

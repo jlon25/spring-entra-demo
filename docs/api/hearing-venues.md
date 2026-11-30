@@ -4,7 +4,7 @@
 
 Le 30 novembre 2026, l’utilisateur a retenu **le libellé uniquement** pour la première version du référentiel des lieux. Le profil `postgres` est requis. Ces lieux désignent les **lieux d’organisation des auditions**. Les lieux de résidence des interprètes seront traités séparément, plus tard, pour préparer le calcul des trajets ; ils ne sont pas enregistrés dans ce référentiel.
 
-Cette tranche permet de créer, consulter et modifier un lieu. L’identifiant et la version sont techniques. Aucune adresse, coordonnée, capacité, disponibilité, réservation de salle, activation, suppression ou recherche de trajet n’est ajoutée. Aucune entité personne autonome n’est réintroduite.
+Cette tranche permet de créer, consulter, modifier et supprimer un lieu. L’identifiant et la version sont techniques. Aucune adresse, coordonnée, capacité, disponibilité, réservation de salle, activation ou recherche de trajet n’est ajoutée. Aucune entité personne autonome n’est réintroduite.
 
 ## Contrat HTTP
 
@@ -14,6 +14,7 @@ Cette tranche permet de créer, consulter et modifier un lieu. L’identifiant e
 | `GET /api/hearing-venues/{id}` | `hearing-venues.read` | `200` ou `404` |
 | `POST /api/hearing-venues` | `hearing-venues.write` | `201`, représentation créée et en-tête Location |
 | `PUT /api/hearing-venues/{id}` | `hearing-venues.write` | `200`, représentation mise à jour ; `404` si absent, `409` si version périmée |
+| `DELETE /api/hearing-venues/{id}?version={version}` | `hearing-venues.write` | `204` sans corps ; `400` version absente/invalide/négative, `404` absent, `409` conflit |
 
 Exemple fictif de création :
 
@@ -35,7 +36,7 @@ Seuls les champs prévus sont acceptés. Les champs inconnus (dont une adresse n
 
 ## Sécurité et concurrence
 
-Un JWT absent ou invalide produit `401` ; un droit insuffisant produit `403`. Les droits des types et `api.read` ne donnent pas accès aux lieux. Le droit d’écriture n’implique pas celui de lecture. Les autres routes/méthodes restent refusées par défaut ; aucune route DELETE n’est introduite.
+Un JWT absent ou invalide produit `401` ; un droit insuffisant produit `403`. Les droits des types et `api.read` ne donnent pas accès aux lieux. Le droit d’écriture n’implique pas celui de lecture. Les autres routes/méthodes restent refusées par défaut ; seule la route DELETE documentée ci-dessus est autorisée pour la suppression.
 
 La modification SQL compare atomiquement UUID et version. Si la ressource existe mais a changé, l’API retourne `409` ; le client conserve le brouillon et propose un rechargement explicite, sans réessayer silencieusement avec une version plus récente. Une ressource absente produit `404`.
 
@@ -43,7 +44,7 @@ Les libellés saisis restent des données métier : changer la langue de l’int
 
 ## Stockage et reprise
 
-V5 crée `hearing_venue` et accorde SELECT, INSERT et UPDATE au compte applicatif, sans DELETE ni droit DDL. V1 à V4 et les types d’audition sont conservés. Aucun changement de version Java/Spring, Maven, PostgreSQL ou de dépendance n’est requis.
+V5 crée `hearing_venue` et accorde SELECT, INSERT et UPDATE au compte applicatif, sans DELETE ni droit DDL. V7 ajoute le droit DELETE uniquement sur cette table pour le compte applicatif. V1 à V6 restent inchangées et les types d’audition sont conservés. Aucun changement de version Java/Spring, Maven, PostgreSQL ou de dépendance n’est requis.
 
 L’utilisateur a confirmé n’avoir jamais déployé l’ancienne PR #32 créant `heard_person`. V5 n’existe pas sur la branche principale avant cette tranche ; elle peut donc créer les lieux sur la base V4 attendue.
 
@@ -59,6 +60,15 @@ Pour chaque libellé déjà présent à l’identique, aucun nouveau lieu n’es
 
 ## Limites et suite
 
-Les lieux ne sont pas encore référencés par des auditions : leur intégration viendra dans la tranche de création d’une audition à organiser. Avant cette intégration, définir le cycle de vie et la politique pour un lieu devenu indisponible. L’absence de suppression dans cette première version évite d’introduire une politique destructive non demandée.
+Les lieux ne sont pas encore référencés par des auditions : leur intégration viendra dans la tranche de création d’une audition à organiser. Avant cette intégration, définir le cycle de vie et la politique pour un lieu devenu indisponible. La suppression physique est maintenant disponible. Avant de référencer ces lieux, la future migration des auditions devra établir une clé étrangère restrictive (sans suppression en cascade) et définir le cycle de vie pour un lieu indisponible.
 
 Sans localisation géographique, le système ne calcule ni distance ni proximité d’interprète. Ces informations et règles restent à cadrer. Le référentiel ne réserve aucune salle ni aucun créneau.
+
+
+## Suppression définitive
+
+La version lue est obligatoire et doit être un entier 64 bits supérieur ou égal à zéro. La suppression compare atomiquement UUID et version ; aucune ligne ne peut être supprimée sur la seule base d’un contrôle préalable. Une version périmée produit `409` : recharger le lieu et demander une nouvelle confirmation. Un lieu absent produit `404`, y compris après une suppression déjà réussie. Aucun JWT produit `401`, un droit insuffisant `403`.
+
+Une violation de clé étrangère (`23503`) empêche la suppression et produit un `409` générique, sans divulguer le SQL. Aucun lien d’audition n’existe encore en production : ce mécanisme est vérifié par une table de référence dans la base de test isolée, et ne remplace pas la création des futures contraintes relationnelles. Aucune suppression en cascade n’est introduite.
+
+Cette action est définitive, y compris pour les sept lieux initiaux. V6 étant exécutée une seule fois, un lieu supprimé ne réapparaît pas au redémarrage. Un retour arrière du code ne restaure pas une ligne : utiliser une sauvegarde pour une récupération. Ne pas contourner Flyway ni relancer manuellement V6 pour annuler une suppression.

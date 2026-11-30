@@ -127,7 +127,7 @@ class HearingVenueApiIT {
     }
 
     @Test
-    void signedBearerAndSeparateScopesAreRequiredAndDeleteIsUnavailable() throws Exception {
+    void signedBearerAndSeparateScopesAreRequiredForAllOperations() throws Exception {
         assertThat(request("GET", PATH, null, null).statusCode()).isEqualTo(401);
         assertThat(request("POST", PATH, Map.of("label", "Fictitious"), null).statusCode()).isEqualTo(401);
         assertThat(request("GET", PATH, null, "not-a-jwt").statusCode()).isEqualTo(401);
@@ -145,7 +145,7 @@ class HearingVenueApiIT {
                     Map.of("label", "Fictitious", "version", 0), token(scope)).statusCode()).isEqualTo(403);
         }
         String id = create().get("id").toString();
-        assertThat(request("DELETE", PATH + "/" + id, null, token(BOTH)).statusCode()).isEqualTo(403);
+        assertThat(request("DELETE", PATH + "/" + id + "?version=0", null, token(READ)).statusCode()).isEqualTo(403);
         assertThat(request("GET", PATH + "/" + id, null, token(READ)).statusCode()).isEqualTo(200);
     }
 
@@ -233,7 +233,7 @@ class HearingVenueApiIT {
                         """)) {
             assertThat(rows.next()).isTrue();
             for (int index = 1; index <= 3; index++) assertThat(rows.getBoolean(index)).isTrue();
-            assertThat(rows.getBoolean(4)).isFalse();
+            assertThat(rows.getBoolean(4)).isTrue();
         }
         try (Connection connection = appConnection(); var statement = connection.prepareStatement(
                 "SELECT label, active, version FROM auditions.hearing_type WHERE id = ?")) {
@@ -277,9 +277,125 @@ class HearingVenueApiIT {
             UUID expected = UUID.fromString("e8095afd-60eb-44f0-83a5-32dfba76910" + (index + 2));
             assertThat(locations.get(added.get(index))).containsExactly(Map.of("id", expected, "version", 0L));
         }
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("6");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("7");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(venueSnapshot()).isEqualTo(locations);
+    }
+
+    @Test
+    void deletionRequiresWriteScopeAndCurrentVersionAndDoesNotReseedDeletedRows() throws Exception {
+        String path = PATH + "/" + create().get("id");
+        assertThat(request("DELETE", path + "?version=0", null, null).statusCode()).isEqualTo(401);
+        assertThat(request("DELETE", path + "?version=0", null, "not-a-jwt").statusCode()).isEqualTo(401);
+        for (String scope : List.of(READ, "api.read", "hearing-types.write")) {
+            assertThat(request("DELETE", path + "?version=0", null, token(scope)).statusCode()).isEqualTo(403);
+        }
+        for (String query : List.of("", "?version=", "?version=-1", "?version=0.5",
+                "?version=invalid", "?version=9223372036854775808")) {
+            assertProblem(request("DELETE", path + query, null, token(WRITE)), 400);
+        }
+        assertProblem(request("DELETE", PATH + "/invalid?version=0", null, token(WRITE)), 400);
+        assertProblem(request("DELETE", PATH + "/" + UUID.randomUUID() + "?version=0", null, token(WRITE)), 404);
+        assertThat(request("PUT", path, Map.of("label", "Fictitious-updated", "version", 0),
+                token(WRITE)).statusCode()).isEqualTo(200);
+        assertProblem(request("DELETE", path + "?version=0", null, token(WRITE)), 409);
+        assertThat(number(object(request("GET", path, null, token(READ))), "version")).isEqualTo(1);
+        HttpResponse<String> deleted = request("DELETE", path + "?version=1", null, token(WRITE));
+        assertThat(deleted.statusCode()).isEqualTo(204);
+        assertThat(deleted.body()).isEmpty();
+        assertProblem(request("GET", path, null, token(READ)), 404);
+        assertProblem(request("DELETE", path + "?version=1", null, token(WRITE)), 404);
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+        assertProblem(request("GET", path, null, token(READ)), 404);
+    }
+
+    @Test
+    void concurrentUpdateAndDeletionCannotBothConsumeTheSameVersion() throws Exception {
+        String path = PATH + "/" + create().get("id");
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        String bearer = token(WRITE);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var deletion = executor.submit(() -> {
+                ready.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Race did not start");
+                return request("DELETE", path + "?version=0", null, bearer).statusCode();
+            });
+            var update = executor.submit(() -> concurrentUpdate(path, "Fictitious-race", bearer, ready, start));
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            int deleted = deletion.get(20, TimeUnit.SECONDS);
+            int updated = update.get(20, TimeUnit.SECONDS);
+            assertThat((deleted == 204 && updated == 404) || (deleted == 409 && updated == 200)).isTrue();
+            if (deleted == 204) {
+                assertProblem(request("GET", path, null, token(READ)), 404);
+            }
+            else {
+                assertThat(number(object(request("GET", path, null, token(READ))), "version")).isEqualTo(1);
+            }
+        }
+    }
+
+    @Test
+    void referencedVenueReturnsSafeConflictAndPreservesBothRows() throws Exception {
+        UUID id = UUID.fromString(create().get("id").toString());
+        // Test-only table in the isolated database; no production relationship is introduced.
+        String fixture = "auditions.venue_reference_" + UUID.randomUUID().toString().replace("-", "");
+        try (Connection connection = migratorConnection(); var statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE " + fixture
+                    + " (venue_id uuid NOT NULL REFERENCES auditions.hearing_venue(id) ON DELETE RESTRICT)");
+            try {
+                try (var insert = connection.prepareStatement("INSERT INTO " + fixture + " (venue_id) VALUES (?)")) {
+                    insert.setObject(1, id);
+                    insert.executeUpdate();
+                }
+                HttpResponse<String> refused = request("DELETE", PATH + "/" + id + "?version=0", null, token(WRITE));
+                assertProblem(refused, 409);
+                assertThat(refused.body()).doesNotContain("23503", "SQLException", "DELETE FROM", fixture);
+                assertThat(request("GET", PATH + "/" + id, null, token(READ)).statusCode()).isEqualTo(200);
+                try (var rows = statement.executeQuery("SELECT count(*) FROM " + fixture)) {
+                    assertThat(rows.next()).isTrue();
+                    assertThat(rows.getInt(1)).isEqualTo(1);
+                }
+            }
+            finally {
+                statement.execute("DROP TABLE " + fixture);
+            }
+        }
+        assertThat(request("DELETE", PATH + "/" + id + "?version=0", null, token(WRITE)).statusCode()).isEqualTo(204);
+    }
+
+    @Test
+    void appliedSeedMigrationDoesNotRestoreADeletedDefaultVenue() throws Exception {
+        UUID id = UUID.fromString("e8095afd-60eb-44f0-83a5-32dfba769103");
+        String path = PATH + "/" + id;
+        Map<?, ?> original = object(request("GET", path, null, token(READ)));
+        try {
+            assertThat(request("DELETE", path + "?version=" + number(original, "version"), null,
+                    token(WRITE)).statusCode()).isEqualTo(204);
+            assertThat(flyway.migrate().migrationsExecuted).isZero();
+            assertProblem(request("GET", path, null, token(READ)), 404);
+        }
+        finally {
+            // Restore this shared seed fixture so test execution order cannot affect seed assertions.
+            try (Connection connection = migratorConnection(); var statement = connection.prepareStatement("""
+                    INSERT INTO auditions.hearing_venue (id, label, version) VALUES (?, ?, ?)
+                    ON CONFLICT (id) DO NOTHING
+                    """)) {
+                statement.setObject(1, id);
+                statement.setString(2, original.get("label").toString());
+                statement.setLong(3, number(original, "version"));
+                statement.executeUpdate();
+            }
+        }
+    }
+
+    @Test
+    void unrelatedIntegrityErrorsAreNotConvertedToConflicts() {
+        var errors = new HearingVenueErrors();
+        var failure = new org.springframework.dao.DataIntegrityViolationException("Fictitious",
+                new SQLException("Fictitious", "23514"));
+        assertThatThrownBy(() -> errors.referencedVenue(failure)).isSameAs(failure);
     }
 
     private static Map<String, List<Map<String, Object>>> venueSnapshot() throws SQLException {

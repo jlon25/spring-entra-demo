@@ -42,4 +42,10 @@ public class HearingVenueRepository {
                 .param("id", id).param("label", label).param("version", version)
                 .query(HearingVenue.class).optional();
     }
+
+    public Optional<UUID> delete(UUID id, long version) {
+        // Compare and delete in one statement; PostgreSQL rechecks after a concurrent writer.
+        return jdbc.sql("DELETE FROM hearing_venue WHERE id = :id AND version = :version RETURNING id")
+                .param("id", id).param("version", version).query(UUID.class).optional();
+    }
 }
