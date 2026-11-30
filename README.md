@@ -41,7 +41,7 @@ python3 dev/compose_smoke.py
 
 Le script utilise les ports par défaut et `local-user`. Pour un autre compte, exporter `DEV_IDENTITY_USERNAME`. La CI fournit un mot de passe éphémère par variable d’environnement ; en terminal il est demandé si cette variable n’est pas définie. Le script ne charge pas `.env` : pour un utilisateur autre que `local-user`, exporter `DEV_IDENTITY_USERNAME` dans le terminal de test.
 
-Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: application/json`, objet avec uniquement les champs texte `username` et `password`. Réponse valide : `200` avec `access_token`, `token_type: Bearer`, `expires_in` (durée configurée en secondes) et `scope: api.read hearing-types.read hearing-types.write`. Mauvais identifiants : `401` générique sans jeton. Les entrées mal formées sont rejetées. Le client ne peut choisir ni sujet, audience ni scope.
+Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: application/json`, objet avec uniquement les champs texte `username` et `password`. Réponse valide : `200` avec `access_token`, `token_type: Bearer`, `expires_in` (durée configurée en secondes) et `scope: api.read hearing-types.read hearing-types.write hearing-venues.read hearing-venues.write`. Mauvais identifiants : `401` générique sans jeton. Les entrées mal formées sont rejetées. Le client ne peut choisir ni sujet, audience ni scope.
 
 
 ## Contrat de sécurité
@@ -341,8 +341,16 @@ La désactivation conserve le type et permettra de l’exclure des nouvelles aud
 
 ## Prochaine tranche : lieux puis auditions
 
-Le [cadrage révisé](docs/domain/next-slice-auditions.md) remplace la proposition de référentiel `heard_person` de la PR #32, non fusionnée. La suite proposée est un référentiel des lieux administrables, puis la création d’auditions à organiser, sans planification automatique immédiate.
+Le [cadrage révisé](docs/domain/next-slice-auditions.md) remplace la proposition de référentiel `heard_person` de la PR #32, non fusionnée. La tranche des lieux administrables est décrite ci-dessous ; la création d’auditions à organiser viendra ensuite, sans planification automatique immédiate.
 
 La demande d’auditoire provient de la personne auditionnée : `FEMALE` impose des femmes pour tous les intervenants présents, défenseur compris ; `MALE` impose des hommes ; `UNSPECIFIED` n’impose aucune contrainte de genre. Elle prime sur les préférences et sera contrôlée par le backend avant proposition et confirmation. Ces contrôles futurs ne sont pas encore livrés.
 
 Cette révision ne modifie ni le code, ni `.env`, ni la base : aucune reconstruction Docker n’est nécessaire pour lire le nouveau cadrage. Si l’ancienne branche de la PR #32 a appliqué une migration V5 sur ta VM, conserver la base et l’historique Flyway et examiner cette situation avant une prochaine migration ; ne pas supprimer de volume ni forcer une réparation automatique.
+
+## Lieux d’audition
+
+Le menu **Lieux** permet de consulter, créer et modifier des lieux avec **le libellé uniquement**, conformément au choix retenu. Aucun champ d’adresse, géocodage, réservation, suppression ou désactivation n’est ajouté. L’identifiant stable et la version protègent les modifications concurrentes ; les libellés ne sont pas traduits automatiquement et ne sont pas uniques.
+
+La migration V5 crée le référentiel, avec droits `hearing-venues.read` et `hearing-venues.write` distincts. Après sauvegarde, reconstruire API, identité et frontend puis se reconnecter pour recevoir les nouveaux droits, sans supprimer les volumes ni modifier `.env`. Voir le [guide frontend](docs/frontend/hearing-venues.md) et le [contrat API](docs/api/hearing-venues.md).
+
+L’ancienne PR #32 de personnes autonomes n’a pas été déployée sur la VM, selon la confirmation du 30 novembre 2026. La migration des lieux part de V4 ; toute autre base ayant exécuté l’ancienne V5 exige un diagnostic préalable, sans réparation ou suppression automatique.

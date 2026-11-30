@@ -1,0 +1,56 @@
+<section class="panel">
+  <h1 #listTitle tabindex="-1">{{ i18n.t('venue.title') }}</h1>
+  <p>{{ i18n.t('venue.intro') }}</p>
+  @if (auth.hasScope('hearing-venues.write')) {
+    <button type="button" (click)="create($event)" [disabled]="loading() || editor() !== null">{{ i18n.t('venue.new') }}</button>
+  } @else { <p>{{ i18n.t('venue.readonly') }}</p> }
+  @if (status()) { <p role="status">{{ status() }}</p> }
+  @if (loading()) { <p role="status">{{ i18n.t('venue.loading') }}</p> }
+  @else if (loadError()) {
+    <p role="alert">{{ loadError() }}</p>
+    <button type="button" (click)="load()">{{ i18n.t('venue.retry') }}</button>
+  } @else if (venues().length === 0) { <p>{{ i18n.t('venue.empty') }}</p> }
+  @else {
+    <table>
+      <caption>{{ i18n.t('venue.caption') }}</caption>
+      <thead><tr><th scope="col">{{ i18n.t('venue.label') }}</th>
+        @if (auth.hasScope('hearing-venues.write')) { <th scope="col" class="actions">{{ i18n.t('venue.actions') }}</th> }
+      </tr></thead>
+      <tbody>
+        @for (venue of venues(); track venue.id) {
+          <tr><th scope="row">{{ venue.label }}</th>
+            @if (auth.hasScope('hearing-venues.write')) {
+              <td class="actions"><button type="button" class="row-action" (click)="edit(venue, $event)"
+                [disabled]="editor() !== null" [attr.aria-label]="i18n.t('venue.editName', { label: venue.label })"
+                [title]="i18n.t('venue.editName', { label: venue.label })">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m16 3 5 5-12 12-6 1 1-6Z M14 5l5 5" /></svg>
+                <span class="action-label">{{ i18n.t('venue.edit') }}</span>
+              </button></td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>
+@if (editor(); as current) {
+  <dialog #editorDialog aria-labelledby="venue-editor-title" (cancel)="cancelEditorDialog($event)" (keydown)="trapDialogFocus($event)">
+    <h2 id="venue-editor-title">{{ i18n.t(current.id === null ? 'venue.create' : 'venue.edit') }}</h2>
+    @if (error()) { <p #errorSummary class="error" role="alert" tabindex="-1">{{ error() }}</p> }
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate [attr.aria-busy]="saving() || reloading()">
+      <label for="venue-label">{{ i18n.t('venue.label') }}</label>
+      <input #editorInput id="venue-label" type="text" formControlName="label" autocomplete="off"
+        aria-describedby="venue-label-help" [readOnly]="saving() || reloading()"
+        [attr.aria-invalid]="(form.controls.label.touched && form.controls.label.invalid) || serverLabelError() ? 'true' : null" />
+      <p id="venue-label-help" [class.error]="(form.controls.label.touched && form.controls.label.invalid) || serverLabelError()">{{ i18n.t('venue.labelHelp') }}</p>
+      @if (conflict()) {
+        <p>{{ i18n.t('venue.reloadHelp') }}</p>
+        <button type="button" (click)="reloadVersion()" [disabled]="saving() || reloading()">{{ i18n.t(reloading() ? 'venue.reloading' : 'venue.reload') }}</button>
+      }
+      <div class="form-actions">
+        <button type="submit" [disabled]="saving() || reloading() || conflict()">{{ i18n.t(saving() ? 'venue.saving' : 'venue.save') }}</button>
+        <button type="button" (click)="cancel()" [disabled]="saving() || reloading()">{{ i18n.t('venue.cancel') }}</button>
+      </div>
+    </form>
+  </dialog>
+}

@@ -13,6 +13,11 @@ export const routes: Routes = [
     loadComponent: () => import('./hearing-types/hearing-types.component').then(module => module.HearingTypesComponent),
     canActivate: [authGuard]
   },
+  {
+    path: 'lieux-audition',
+    loadComponent: () => import('./venues/venues.component').then(module => module.VenuesComponent),
+    canActivate: [authGuard]
+  },
   { path: '', redirectTo: 'accueil', pathMatch: 'full' },
   { path: '**', redirectTo: 'accueil' }
 ];

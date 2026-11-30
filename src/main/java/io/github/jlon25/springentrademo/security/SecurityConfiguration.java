@@ -47,6 +47,12 @@ public class SecurityConfiguration {
                         .hasAuthority("SCOPE_hearing-types.write")
                         .requestMatchers(HttpMethod.DELETE, "/api/hearing-types/{id}")
                         .hasAuthority("SCOPE_hearing-types.write")
+                        .requestMatchers(HttpMethod.GET, "/api/hearing-venues", "/api/hearing-venues/{id}")
+                        .hasAuthority("SCOPE_hearing-venues.read")
+                        .requestMatchers(HttpMethod.POST, "/api/hearing-venues")
+                        .hasAuthority("SCOPE_hearing-venues.write")
+                        .requestMatchers(HttpMethod.PUT, "/api/hearing-venues/{id}")
+                        .hasAuthority("SCOPE_hearing-venues.write")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
                 .build();
