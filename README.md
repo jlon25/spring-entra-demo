@@ -341,7 +341,7 @@ L’écran affiche les **Actifs** par défaut. Pour retrouver un type désactiv�
 
 La désactivation conserve le type et permettra de l’exclure des nouvelles auditions ; elle ne devra pas modifier les auditions existantes. La planification n’est pas encore implémentée. Reconstruire API et frontend pour appliquer V4 et l’interface, conserver le volume et le `.env`, et sauvegarder la base avant mise à jour. Une suppression reste distincte et définitive.
 
-## Prochaine tranche : lieux puis auditions
+## Prochaine tranche : auditions à organiser
 
 Le [cadrage révisé](docs/domain/next-slice-auditions.md) remplace la proposition de référentiel `heard_person` de la PR #32, non fusionnée. La tranche des lieux administrables est décrite ci-dessous ; la création d’auditions à organiser viendra ensuite, sans planification automatique immédiate.
 
@@ -365,3 +365,6 @@ La suppression d’un lieu d’organisation exige une confirmation et sa version
 
 
 Le menu central **Paramètres** regroupe **Types d’audition** et **Lieu d’audition**, avec traductions françaises, allemandes et italiennes. Les sous-menus suivent les droits de consultation ; les commandes de langue et de déconnexion restent à droite. Voir la [navigation des paramètres](docs/frontend/hearing-venues.md#navigation-des-paramètres).
+
+
+Après fusion des lieux (PR #33), la suite est découpée en trois petites PR : **contrat des auditions**, **backend PostgreSQL/JWT**, puis **interface Angular FR/DE/IT**. Le [contrat proposé](docs/api/hearings.md) distingue les attributs validés des choix techniques et métier encore ouverts. Le backend et le formulaire ne sont pas encore implémentés ; aucune reconstruction Docker ni modification de `.env` n’est nécessaire pour cette étape documentaire.

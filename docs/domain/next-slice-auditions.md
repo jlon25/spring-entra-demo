@@ -1,8 +1,8 @@
-# Prochaine tranche : lieux administrables puis auditions à organiser
+# Prochaine tranche : auditions à organiser
 
 ## Statut et décision
 
-Cadrage documentaire révisé le 29 novembre 2026 après retour utilisateur. Les règles validées sont reprises dans le [modèle métier](audition-planning.md). Les champs et contrats proposés ci-dessous ne sont pas une API ou une migration implémentée.
+Cadrage documentaire actualisé le 30 novembre 2026 après fusion du référentiel des lieux (PR #33). Les règles validées sont reprises dans le [modèle métier](audition-planning.md). Les champs et contrats proposés ci-dessous ne sont pas une API ou une migration implémentée.
 
 La fiche autonome `heard_person` de la PR #32 est abandonnée. Les informations utiles à l’organisation sont des attributs de chaque audition ; aucune identité civile ni date de naissance n’est conservée. La PR #32 révisée ne doit apporter que de la documentation.
 
@@ -43,7 +43,9 @@ Avant cette étape, définir date de référence (notamment date de l’audition
 | Ordre | Tranche | Périmètre et critères de fin |
 | --- | --- | --- |
 | 1 | Référentiel des lieux | Périmètre retenu le 30 novembre 2026 : libellé uniquement, avec identifiant stable et version techniques ; création, consultation, modification et suppression avec contrôle de version. Voir le [contrat API](../api/hearing-venues.md) et le [guide frontend](../frontend/hearing-venues.md). Aucune adresse, désactivation ou réservation. |
-| 2 | Audition à organiser | Arrêter le contrat des attributs, créer/lire/modifier une audition référencée par UID ; lieux et types valides, types actifs pour une nouvelle audition, erreurs et version. Aucun créneau ou intervenant affecté automatiquement. |
+| 2a | Contrat des auditions | [Proposition technique](../api/hearings.md) : attributs, droits, pagination, erreurs, intégrité et concurrence. Les choix de langue et de format externe restent à valider avant le code concerné. Aucun endpoint ou migration ajouté par cette PR. |
+| 2b | Backend des auditions | Après stabilisation du contrat : migration additive, création/lecture/modification et tests JWT/PostgreSQL. Lieux et types référencés, type actif à la création, suppression des références bloquée et version obligatoire. |
+| 2c | Interface des auditions | Liste paginée, création/édition et erreurs en FR/DE/IT ; parcours navigateur réels. Aucun créneau ou intervenant affecté automatiquement. |
 | 3 | Intervenants et compétences | Rôle unique, informations nécessaires au contrôle d’auditoire, combinaisons et niveaux linguistiques définis avec le métier. Définir aussi le contexte dossier avant la préférence du défenseur. |
 | 4 | Disponibilités | Intervalles, fuseaux et contraintes explicites ; pas de moteur spéculatif avant définition des règles. |
 | 5 | Propositions puis confirmation | Construire des combinaisons conformes, les afficher sans réservation, revalider atomiquement au backend. Tester les confirmations concurrentes. |
@@ -87,3 +89,10 @@ Les auditions restent la prochaine fonctionnalité, sans moteur de planification
 Les lieux de ce référentiel sont les **lieux d’organisation des auditions**. Les lieux de résidence des interprètes seront définis séparément, ultérieurement, pour calculer les trajets. Aucun calcul de distance n’est possible avec le seul libellé actuel.
 
 V6 complète le référentiel avec Altstätten, Basel, Bern, Boudry, Chiasso, Wabern et Zürich, en conservant les lieux déjà présents portant exactement ces libellés. La migration V5 déjà testable reste inchangée.
+
+
+## État après la PR #33 et prochaine petite PR
+
+Le référentiel des lieux est fusionné : V5 crée la table, V6 ajoute les sept lieux initiaux et V7 accorde DELETE. Le menu **Paramètres** regroupe les types et les lieux. L’introduction historique de ce cadrage ne signifie plus que les lieux restent à implémenter.
+
+La prochaine PR est limitée au [contrat proposé des auditions](../api/hearings.md) et à la mise à jour de l’état documentaire. Les choix techniques proposés ne sont pas des règles déjà approuvées : le catalogue des langues fait notamment l’objet d’une question à l’utilisateur. Une réponse manquante ne vaut pas acceptation. Aucune migration V8, route d’audition ou fonctionnalité Angular n’est annoncée dans cette PR.

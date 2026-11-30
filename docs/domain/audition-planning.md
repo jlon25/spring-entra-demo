@@ -2,7 +2,7 @@
 
 ## Statut et portée
 
-Ce document formalise les règles retenues, révisées le 29 novembre 2026 autour de l’audition. Le socle Java/Spring, PostgreSQL, les migrations V1 à V4, l’interface Angular FR/DE/IT et le référentiel des types sont présents sur `master`. Les auditions, lieux administrables, dossiers, intervenants, disponibilités et imports décrits ici restent à implémenter. La révision est documentaire et ne constitue pas une livraison de ces fonctionnalités.
+Ce document formalise les règles retenues, révisées autour de l’audition. État vérifié le 30 novembre 2026 sur `master` après fusion de la PR #33 : Java 21/Spring Boot 4.0.9, PostgreSQL, migrations V1 à V7, interface Angular FR/DE/IT, types et lieux d’organisation des auditions sont présents. Les lieux sont accessibles dans Paramètres, avec création, modification et suppression versionnée. Les auditions, dossiers, intervenants, disponibilités et imports restent à implémenter. Le [contrat proposé des auditions](../api/hearings.md) prépare la prochaine tranche ; il ne constitue pas une API ou une migration déjà livrée.
 
 Les règles **retenues** ci-dessous proviennent des besoins exprimés. Les **recommandations** proposent une façon de les rendre vérifiables. Les **points ouverts** doivent être tranchés avant l’implémentation concernée. PostgreSQL est déjà utilisé ; les schémas et contrats des prochaines fonctionnalités restent à définir dans leurs tranches respectives.
 
@@ -154,7 +154,7 @@ Collecter et afficher uniquement les données nécessaires à la planification. 
 
 Le référentiel des types est livré, y compris activation/désactivation, filtre, contrôle de version et interface FR/DE/IT. La [prochaine tranche](next-slice-auditions.md) remplace la proposition de référentiel autonome de personnes.
 
-L’ordre proposé est : référentiel des lieux dans l’administration ; création d’une audition à organiser avec ses attributs, sans créneau ni affectations ; intervenants et compétences ; disponibilités ; propositions sans réservation puis confirmation atomique backend. Le contexte dossier sera défini avant d’appliquer la préférence de défenseur. Chaque étape reste une petite PR avec contrat et critères de fin propres.
+Les lieux sont livrés. L’ordre suivant est : contrat, backend puis interface de création d’une audition à organiser avec ses attributs, sans créneau ni affectations ; intervenants et compétences ; disponibilités ; propositions sans réservation puis confirmation atomique backend. Le contexte dossier sera défini avant d’appliquer la préférence de défenseur. Chaque étape reste une petite PR avec contrat et critères de fin propres.
 
 La PR #32 initiale sur `heard_person` n’a pas été fusionnée. Son implémentation n’est pas retenue : la révision remplace son diff par ce cadrage documentaire, sans table personne, migration V5, scopes `heard-persons.*` ou écran Personnes dans la version proposée. L’historique Git conserve les travaux antérieurs pour consultation ; il ne constitue pas un état fonctionnel à fusionner.
 
