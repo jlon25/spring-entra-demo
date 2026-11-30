@@ -2,7 +2,7 @@
 
 ## Portée validée
 
-Le 30 novembre 2026, l’utilisateur a retenu **le libellé uniquement** pour la première version du référentiel des lieux. Le profil `postgres` est requis.
+Le 30 novembre 2026, l’utilisateur a retenu **le libellé uniquement** pour la première version du référentiel des lieux. Le profil `postgres` est requis. Ces lieux désignent les **lieux d’organisation des auditions**. Les lieux de résidence des interprètes seront traités séparément, plus tard, pour préparer le calcul des trajets ; ils ne sont pas enregistrés dans ce référentiel.
 
 Cette tranche permet de créer, consulter et modifier un lieu. L’identifiant et la version sont techniques. Aucune adresse, coordonnée, capacité, disponibilité, réservation de salle, activation, suppression ou recherche de trajet n’est ajoutée. Aucune entité personne autonome n’est réintroduite.
 
@@ -50,6 +50,12 @@ L’utilisateur a confirmé n’avoir jamais déployé l’ancienne PR #32 créa
 Sur une autre base qui aurait malgré tout appliqué l’ancienne V5, arrêter et diagnostiquer la divergence avant migration. Ne pas supprimer de volume, remplacer un checksum ou forcer un `repair` pour accepter deux contenus différents sous V5. Les commits de l’ancienne proposition ne doivent pas être déployés.
 
 Sauvegarder avant mise à jour, conserver `.env` et les volumes puis reconstruire l’API et le frontend. Le simulateur doit aussi être reconstruit pour émettre les nouveaux scopes. Les tests d’intégration utilisent une base isolée fraîche ; ne jamais pointer `TEST_DB_URL` sur la base personnelle de la VM.
+
+## Lieux initiaux
+
+La migration **V6** ajoute les lieux d’organisation suivants : **Altstätten, Basel, Bern, Boudry, Chiasso, Wabern et Zürich**. Elle s’applique après V5, y compris sur une installation ayant déjà testé cette PR. V5 n’est pas modifiée.
+
+Pour chaque libellé déjà présent à l’identique, aucun nouveau lieu n’est ajouté et son identifiant, sa version et ses données sont conservés. Les libellés manquants sont ajoutés avec une version initiale zéro. Cette reprise ne crée pas de contrainte d’unicité et ne fusionne pas les doublons existants. Flyway exécute V6 une seule fois : les modifications ultérieures des libellés ne sont pas annulées au redémarrage.
 
 ## Limites et suite
 

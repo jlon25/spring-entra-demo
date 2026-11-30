@@ -80,3 +80,10 @@ La PR #32 fusionnée était documentaire : elle n’a modifié ni code, ni dépe
 La tranche des lieux ajoute une migration V5 dédiée, une API sécurisée et un écran FR/DE/IT, sans revenir à une fiche de personne autonome. L’utilisateur a confirmé le 30 novembre 2026 n’avoir jamais déployé l’ancienne V5 de la PR #32 : la base V4 est le point de départ attendu. La précaution historique ci-dessus reste applicable à toute autre base ayant exécuté cette ancienne branche.
 
 Les auditions restent la prochaine fonctionnalité, sans moteur de planification immédiat. Les règles validées d’auditoire et de minimisation demeurent inchangées.
+
+
+### Précision sur les lieux et données initiales
+
+Les lieux de ce référentiel sont les **lieux d’organisation des auditions**. Les lieux de résidence des interprètes seront définis séparément, ultérieurement, pour calculer les trajets. Aucun calcul de distance n’est possible avec le seul libellé actuel.
+
+V6 complète le référentiel avec Altstätten, Basel, Bern, Boudry, Chiasso, Wabern et Zürich, en conservant les lieux déjà présents portant exactement ces libellés. La migration V5 déjà testable reste inchangée.

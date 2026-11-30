@@ -8,9 +8,12 @@ import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
 
-/** Shared once-per-JVM fixture; only an isolated database at V3 or earlier is accepted. */
+/** Shared staged upgrade fixture: V3 data, then V5 data, before Spring applies later migrations. */
 public final class PostgresIntegrationFixture {
     public static final UUID PRE_V4_ID = UUID.randomUUID();
+    public static final UUID PRE_V6_VENUE_ID = UUID.randomUUID();
+    public static final UUID PRE_V6_DUPLICATE_VENUE_ID = UUID.randomUUID();
+    public static final UUID PRE_V6_CUSTOM_VENUE_ID = UUID.randomUUID();
     private static boolean prepared;
 
     private PostgresIntegrationFixture() {
@@ -35,10 +38,34 @@ public final class PostgresIntegrationFixture {
                 """)) {
             statement.setObject(1, PRE_V4_ID);
             statement.executeUpdate();
-            prepared = true;
         }
         catch (SQLException error) {
             throw new IllegalStateException("Cannot prepare the isolated pre-V4 fixture.", error);
+        }
+
+        Flyway.configure()
+                .dataSource(required("TEST_DB_URL"), "auditions_migrator", required("TEST_DB_MIGRATION_PASSWORD"))
+                .schemas("auditions").defaultSchema("auditions").createSchemas(false)
+                .cleanDisabled(true).target("5").load().migrate();
+        try (Connection connection = migratorConnection(); var statement = connection.prepareStatement("""
+                INSERT INTO auditions.hearing_venue (id, label, version) VALUES (?, ?, ?)
+                """)) {
+            statement.setObject(1, PRE_V6_VENUE_ID);
+            statement.setString(2, "Altstätten");
+            statement.setLong(3, 8);
+            statement.executeUpdate();
+            statement.setObject(1, PRE_V6_DUPLICATE_VENUE_ID);
+            statement.setString(2, "Altstätten");
+            statement.setLong(3, 3);
+            statement.executeUpdate();
+            statement.setObject(1, PRE_V6_CUSTOM_VENUE_ID);
+            statement.setString(2, "Fictitious-customized-venue");
+            statement.setLong(3, 11);
+            statement.executeUpdate();
+            prepared = true;
+        }
+        catch (SQLException error) {
+            throw new IllegalStateException("Cannot prepare the isolated pre-V6 fixture.", error);
         }
     }
 

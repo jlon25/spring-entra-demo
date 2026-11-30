@@ -351,8 +351,11 @@ Cette révision ne modifie ni le code, ni `.env`, ni la base : aucune reconstruc
 
 ## Lieux d’audition
 
-Le menu **Lieux** permet de consulter, créer et modifier des lieux avec **le libellé uniquement**, conformément au choix retenu. Aucun champ d’adresse, géocodage, réservation, suppression ou désactivation n’est ajouté. L’identifiant stable et la version protègent les modifications concurrentes ; les libellés ne sont pas traduits automatiquement et ne sont pas uniques.
+Le menu **Lieux** permet de consulter, créer et modifier des lieux d’organisation des auditions avec **le libellé uniquement**, conformément au choix retenu. Aucun champ d’adresse, géocodage, réservation, suppression ou désactivation n’est ajouté. L’identifiant stable et la version protègent les modifications concurrentes ; les libellés ne sont pas traduits automatiquement et ne sont pas uniques.
 
 La migration V5 crée le référentiel, avec droits `hearing-venues.read` et `hearing-venues.write` distincts. Après sauvegarde, reconstruire API, identité et frontend puis se reconnecter pour recevoir les nouveaux droits, sans supprimer les volumes ni modifier `.env`. Voir le [guide frontend](docs/frontend/hearing-venues.md) et le [contrat API](docs/api/hearing-venues.md).
 
 L’ancienne PR #32 de personnes autonomes n’a pas été déployée sur la VM, selon la confirmation du 30 novembre 2026. La migration des lieux part de V4 ; toute autre base ayant exécuté l’ancienne V5 exige un diagnostic préalable, sans réparation ou suppression automatique.
+
+
+V6 ajoute les lieux initiaux **Altstätten, Basel, Bern, Boudry, Chiasso, Wabern et Zürich**. Elle complète les libellés manquants sans modifier les lieux déjà présents à l’identique ; V5 reste inchangée pour les installations ayant déjà testé cette PR. Les lieux de résidence des interprètes seront traités séparément plus tard pour le calcul des trajets.

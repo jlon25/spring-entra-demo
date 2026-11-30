@@ -260,6 +260,40 @@ class HearingVenueApiIT {
         }
     }
 
+    @Test
+    void versionSixSeedsMissingLocationsWithoutChangingExistingRowsOrDuplicates() throws Exception {
+        Map<String, List<Map<String, Object>>> locations = venueSnapshot();
+        for (String label : List.of("Altstätten", "Basel", "Bern", "Boudry", "Chiasso", "Wabern", "Zürich")) {
+            assertThat(locations).containsKey(label);
+            assertThat(locations.get(label)).hasSize(label.equals("Altstätten") ? 2 : 1);
+        }
+        assertThat(locations.get("Altstätten")).containsExactlyInAnyOrder(
+                Map.of("id", PostgresIntegrationFixture.PRE_V6_VENUE_ID, "version", 8L),
+                Map.of("id", PostgresIntegrationFixture.PRE_V6_DUPLICATE_VENUE_ID, "version", 3L));
+        assertThat(locations.get("Fictitious-customized-venue")).containsExactly(
+                Map.of("id", PostgresIntegrationFixture.PRE_V6_CUSTOM_VENUE_ID, "version", 11L));
+        List<String> added = List.of("Basel", "Bern", "Boudry", "Chiasso", "Wabern", "Zürich");
+        for (int index = 0; index < added.size(); index++) {
+            UUID expected = UUID.fromString("e8095afd-60eb-44f0-83a5-32dfba76910" + (index + 2));
+            assertThat(locations.get(added.get(index))).containsExactly(Map.of("id", expected, "version", 0L));
+        }
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("6");
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+        assertThat(venueSnapshot()).isEqualTo(locations);
+    }
+
+    private static Map<String, List<Map<String, Object>>> venueSnapshot() throws SQLException {
+        Map<String, List<Map<String, Object>>> snapshot = new LinkedHashMap<>();
+        try (Connection connection = appConnection(); var statement = connection.createStatement();
+                var rows = statement.executeQuery("SELECT id, label, version FROM auditions.hearing_venue ORDER BY label, id")) {
+            while (rows.next()) {
+                snapshot.computeIfAbsent(rows.getString("label"), ignored -> new ArrayList<>())
+                        .add(Map.of("id", rows.getObject("id", UUID.class), "version", rows.getLong("version")));
+            }
+        }
+        return snapshot;
+    }
+
     private int concurrentUpdate(String path, String label, String bearer,
             CountDownLatch ready, CountDownLatch start) throws Exception {
         ready.countDown();

@@ -8,6 +8,8 @@ Les règles **retenues** ci-dessous proviennent des besoins exprimés. Les **rec
 
 ## Objet central et vocabulaire
 
+Les lieux administrables désignent les **lieux d’organisation des auditions**. Les lieux de résidence des interprètes constituent une information distincte, à définir et implémenter plus tard pour le calcul des trajets. Le référentiel initial des lieux d’audition est limité au libellé ; il ne permet pas encore de calculer une distance.
+
 L’audition est le besoin à organiser. Pour un lieu d’audition renseigné, sa planification recherche un créneau et une affectation des intervenants compatibles avec ses besoins ; ce lieu sert notamment à comparer la proximité des interprètes.
 
 | Objet conceptuel | Responsabilité et liens |
