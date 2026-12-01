@@ -95,13 +95,13 @@ V6 complète le référentiel avec Altstätten, Basel, Bern, Boudry, Chiasso, Wa
 
 Le référentiel des lieux est fusionné : V5 crée la table, V6 ajoute les sept lieux initiaux et V7 accorde DELETE. Le menu **Paramètres** regroupe les types et les lieux. L’introduction historique de ce cadrage ne signifie plus que les lieux restent à implémenter.
 
-La prochaine PR est limitée au [contrat proposé des auditions](../api/hearings.md) et à la mise à jour de l’état documentaire. Les choix techniques proposés ne sont pas des règles déjà approuvées : le choix d’un référentiel backend de langues ajustable et traduit est désormais confirmé ; sa liste initiale sera fournie dans un fichier Excel. Les questions restantes ne valent pas acceptation par absence de réponse. Aucune migration V8, route d’audition ou fonctionnalité Angular n’est annoncée dans cette PR.
+La prochaine PR est limitée au [contrat proposé des auditions](../api/hearings.md) et à la mise à jour de l’état documentaire. Les choix techniques proposés ne sont pas des règles déjà approuvées : le choix d’un référentiel backend de langues ajustable et traduit est désormais confirmé ; sa liste initiale nettoyée est désormais reçue dans le chat et son intégration est préparée dans la PR #36. Les questions restantes ne valent pas acceptation par absence de réponse. Aucune migration V8, route d’audition ou fonctionnalité Angular n’est annoncée dans cette PR.
 
 
 ## Priorités après les précisions du 1er décembre 2026
 
 1. Remplacer la suppression des lieux par une désactivation à date et une réactivation : conserver toutes les lignes et dépendances. La réactivation est elle aussi programmable à une date choisie ; aucune modification du code n’est introduite dans cette PR documentaire.
-2. Préparer le référentiel de langues backend ajustable et ses libellés FR/DE/IT à partir de la liste fournie par l’utilisateur, sans inventer les données initiales.
+2. Préparer le référentiel de langues backend ajustable et ses libellés FR/DE/IT à partir de la nouvelle liste nettoyée fournie par l’utilisateur : 86 entrées, sans inventer de données initiales.
 3. Finaliser les auditions en référençant ce catalogue et le numéro de dossier externe alphanumérique (10 caractères maximum), puis backend et interface.
 
 Le numéro de la prochaine migration n’est pas réservé par ce contrat : il sera attribué selon l’ordre réel des PR, sans modifier V1 à V7.
