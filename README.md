@@ -241,7 +241,7 @@ Saisir le mot de passe du simulateur défini dans `.env`, pas celui de SSH. La r
 
 ## Application de planification des auditions — cadrage
 
-Le [modèle métier révisé](docs/domain/audition-planning.md) place l’audition au centre : référence personnelle externe, langues, minorité, demande d’auditoire, type et lieu sont portés par chaque audition, sans fiche autonome de personne. Il décrit aussi le contexte dossier, les intervenants, disponibilités, préférences et règles de confirmation. Il distingue les règles validées des décisions encore ouvertes et propose les premiers scénarios d’acceptation.
+Le [modèle métier révisé](docs/domain/audition-planning.md) place l’audition au centre : numéro de dossier externe alphanumérique (10 caractères maximum), langues, minorité, demande d’auditoire, type et lieu sont portés par chaque audition, sans fiche autonome de personne. Il décrit aussi le contexte dossier, les intervenants, disponibilités, préférences et règles de confirmation. Il distingue les règles validées des décisions encore ouvertes et propose les premiers scénarios d’acceptation.
 
 Le frontend Angular est en place sous la responsabilité du [spécialiste Angular](docs/agents/angular-developer.md). Les API des types et des lieux, leur persistance et leurs écrans Angular FR/DE/IT sont implémentés. Le socle permet la connexion et les référentiels sont accessibles dans Paramètres ; les auditions et les fonctions de planification restent à développer.
 
@@ -368,3 +368,6 @@ Le menu central **Paramètres** regroupe **Types d’audition** et **Lieu d’au
 
 
 Après fusion des lieux (PR #33), la suite est découpée en trois petites PR : **contrat des auditions**, **backend PostgreSQL/JWT**, puis **interface Angular FR/DE/IT**. Le [contrat proposé](docs/api/hearings.md) distingue les attributs validés des choix techniques et métier encore ouverts. Le backend et le formulaire ne sont pas encore implémentés ; aucune reconstruction Docker ni modification de `.env` n’est nécessaire pour cette étape documentaire.
+
+
+Précisions du 1er décembre 2026 dans le [contrat proposé des auditions](docs/api/hearings.md) : le numéro personnel est le numéro de dossier d’un autre système, alphanumérique et limité à 10 caractères ; la langue de la personne proviendra d’un référentiel backend ajustable avec libellés FR/DE/IT. La liste initiale de langues est attendue. Une PR fonctionnelle distincte devra remplacer la suppression des lieux actuellement livrée par une désactivation datée et réversible ; cette correction documentaire ne modifie pas encore le comportement de l’application.

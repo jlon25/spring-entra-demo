@@ -14,8 +14,8 @@ L’audition est le besoin à organiser. Pour un lieu d’audition renseigné, s
 
 | Objet conceptuel | Responsabilité et liens |
 | --- | --- |
-| Personne auditionnée (notion métier) | Pas d’entité ou fiche autonome `heard_person`. Le numéro personnel externe et les informations strictement nécessaires sont portés par chaque audition, sans identité civile ni date de naissance. |
-| Dossier | Contexte de regroupement des auditions et du défenseur habituel éventuel. La continuité est limitée au dossier ; le numéro personnel ne suffit pas à identifier ce contexte. Sa représentation et son rattachement restent à définir, sans dépendance à une entité personne autonome. |
+| Personne auditionnée (notion métier) | Pas d’entité ou fiche autonome `heard_person`. Le numéro personnel, qui identifie un dossier dans le système externe, et les informations strictement nécessaires sont portés par chaque audition, sans identité civile ni date de naissance. |
+| Dossier | Contexte de regroupement des auditions et du défenseur habituel éventuel. La continuité est limitée au dossier externe identifié par le numéro personnel. Ce numéro est alphanumérique, de 10 caractères maximum. La représentation interne de ce regroupement et du défenseur habituel reste à définir, sans dépendance à une entité personne autonome. |
 | Audition | Objet central portant UID, numéro personnel externe, langue officielle FR/DE/IT, langue de la personne, statut de minorité, demande d’auditoire, référence de lieu, référence de type et version. Le contexte dossier, les champs de recherche et les affectations seront précisés ensuite. |
 | Type d’audition | Configuration administrable : durée, pause minimale propre au type et règle de défenseur à deux valeurs « requis / non requis ». Le catalogue initial et les valeurs chiffrées restent à définir. |
 | Besoin particulier | Contrainte explicite de l’audition. La demande d’auditoire est validée pour tous les intervenants présents ; les dispositions supplémentaires liées à la minorité restent à préciser sans règle juridique inventée. |
@@ -36,9 +36,9 @@ Les données utiles à l’organisation sont portées par l’audition, et non p
 | Attribut retenu | Sens et limites |
 | --- | --- |
 | UID | Identifiant unique de l’audition, distinct du numéro personnel externe. Son format et sa génération seront fixés dans le contrat d’API. |
-| N° personnel | Identifiant opaque d’un autre système, sans nom/prénom/date de naissance dans sa valeur. Plusieurs auditions peuvent avoir le même numéro ; il n’est pas unique parmi les auditions. Recommandation : le transporter comme texte pour conserver les zéros initiaux ; format et espace de noms restent à préciser. |
+| N° personnel | Numéro de dossier dans un autre système, alphanumérique et limité à 10 caractères. Plusieurs auditions d’un même dossier portent ce numéro ; il n’est pas unique parmi les auditions. Le conserver comme texte, avec ses zéros initiaux. La casse et la définition technique des caractères alphanumériques restent à préciser, sans convertir arbitrairement la valeur. |
 | Langue officielle de l’audition | FR, DE ou IT ; indépendante de la langue de l’interface. |
-| Langue de la personne auditionnée | Besoin linguistique propre à cette audition. Elle n’est pas limitée à FR/DE/IT ; catalogue et codification restent à définir. Une langue déclarée ne suffit pas à prouver la maîtrise ou à dispenser d’interprète. |
+| Langue de la personne auditionnée | Choix dans un référentiel préexistant fourni par le backend, ajustable et doté de libellés français, allemands et italiens. La liste initiale sera fournie par l’utilisateur ; identifiants/codes restent à fixer. Les langues proposées ne sont pas limitées à FR/DE/IT. Une langue déclarée ne suffit pas à prouver la maîtrise ou à dispenser d’interprète. |
 | Statut de minorité | `MINOR`, `ADULT`, `UNKNOWN`, applicable à cette audition. `UNKNOWN` n’est jamais assimilé à `ADULT`. |
 | Type d’auditoire demandé | `MALE`, `FEMALE`, `UNSPECIFIED` ; demande explicite de la personne, jamais déduite de son genre. Voir C11. |
 | Lieu de l’audition | Référence à une entité administrable dédiée, plutôt qu’une adresse libre répétée dans chaque audition. |
@@ -47,7 +47,7 @@ Les données utiles à l’organisation sont portées par l’audition, et non p
 
 Aucun nom, prénom, date de naissance ou dossier d’identité n’est prévu dans cette représentation. Une référence permettant un rapprochement externe n’est pas une garantie d’anonymisation irréversible ; elle ne doit pas incorporer les données exclues.
 
-Les besoins portés par deux auditions du même numéro personnel peuvent différer. Modifier une audition ne doit pas réécrire les attributs des autres ni propager implicitement un changement depuis une fiche personne inexistante.
+Un même dossier externe peut nécessiter plusieurs auditions, par exemple une première audition puis une audition complémentaire. Chacune possède son propre UID et ses attributs : modifier le type, la langue officielle ou le lieu de la seconde ne change pas automatiquement ceux de la première. Cela ne supprime pas le contexte commun du dossier ni la préférence future pour son défenseur habituel. Toute mise à jour commune ou import ultérieur devra définir explicitement les auditions concernées ; aucune propagation implicite depuis une fiche personne inexistante.
 
 Le futur import calculera le statut de minorité depuis la date de naissance source puis n’enregistrera que le statut nécessaire. Ni la date source ni sa valeur dans les logs ou messages d’erreur ne doivent être conservées. L’import n’est pas encore livré : date de référence du calcul (notamment au regard de la date d’audition), règle de calcul, rapprochement et fréquence d’actualisation restent à définir. Sans nouvelle information importée, le statut ne se recalcule pas automatiquement ; aucun seuil d’âge n’est inventé.
 
@@ -108,7 +108,7 @@ Ces scénarios sont des critères à implémenter, pas des tests déjà exécut�
 - **Auditoire masculin demandé** : avec `MALE`, appliquer la même vérification à chaque intervenant ; aucune exemption liée au rôle.
 - **Sans exigence de genre** : avec `UNSPECIFIED`, ne pas filtrer sur le genre ; les langues, disponibilités, pauses et autres contraintes continuent de s’appliquer.
 - **Revalidation des présences** : si la demande change ou qu’un intervenant est remplacé après une proposition, revérifier toutes les présences à la confirmation backend ; ne pas confirmer une ancienne combinaison devenue incompatible.
-- **Données par audition** : deux auditions du même numéro personnel peuvent porter des langues, statuts ou demandes distincts ; modifier l’une ne modifie pas l’autre. Aucun nom ni date de naissance n’est ajouté.
+- **Données par audition** : deux auditions du même dossier externe peuvent avoir des types, langues officielles ou lieux différents ; modifier les attributs de l’une ne réécrit pas automatiquement ceux de l’autre, sans supprimer leur rattachement commun au dossier. Aucun nom ni date de naissance n’est ajouté.
 - **Continuité préférée** : étant donné un dossier ayant un défenseur habituel disponible et éligible, quand une audition nécessitant ce rôle est proposée, alors ce défenseur est priorisé.
 - **Remplacement possible** : étant donné ce défenseur indisponible et un autre défenseur éligible disponible, quand l’organisateur recherche une audition, alors l’indisponibilité est visible et le remplacement est possible ; confirmer ce remplacement ponctuel ne change pas le défenseur habituel.
 - **Changement durable explicite** : étant donné un remplacement choisi, quand l’organisateur demande explicitement le changement du défenseur habituel, alors la nouvelle référence concerne ce dossier uniquement, sans réaffectation silencieuse de ses autres auditions.
@@ -138,8 +138,8 @@ Le besoin exprimé comprend les échanges avec Outlook, CSV et Excel, ainsi que 
 - Catalogue des types et choix « défenseur requis / non requis » pour chacun ; durées et pauses minimales initiales par type. Règle de transition entre types différents à confirmer : voir le [premier découpage](first-slice-hearing-types.md).
 - Échelle de compétences linguistiques, seuils requis par besoin et gestion d’une compétence non renseignée.
 - Dispositions pour mineurs, date de référence et règle de calcul du statut lors de l’import, sans déduction juridique automatique. La portée de la demande d’auditoire est déjà validée pour tous les intervenants présents ; elle n’est plus une question ouverte.
-- Catalogue/codification de la langue de la personne, format et provenance du numéro personnel, règles de rapprochement des auditions importées.
-- Champs et cycle de vie des lieux administrables ; rattachement au contexte dossier sans entité personne autonome.
+- Liste initiale et identifiants/codes du référentiel de langues backend, libellés FR/DE/IT et règles de modification. Le numéro personnel est désormais validé comme numéro de dossier externe alphanumérique de 10 caractères maximum ; préciser casse et caractères acceptés, puis les règles de rapprochement des imports.
+- Cycle de vie daté des lieux : remplacer la suppression physique par désactivation et réactivation, avec bornes et conséquences à préciser. Représentation interne du dossier externe sans entité personne autonome.
 - Forme des disponibilités et fuseaux horaires ; modalités de prise en compte de la personne auditionnée et du lieu.
 - Calcul de proximité : zones, distances ou trajets ; frais, temps d’engagement, nuitées et éventuelles contraintes de déplacement.
 - Priorités entre propositions et règles de départage ; éventuel objectif d’équité à distinguer du tirage aléatoire.
@@ -154,10 +154,17 @@ Collecter et afficher uniquement les données nécessaires à la planification. 
 
 Le référentiel des types est livré, y compris activation/désactivation, filtre, contrôle de version et interface FR/DE/IT. La [prochaine tranche](next-slice-auditions.md) remplace la proposition de référentiel autonome de personnes.
 
-Les lieux sont livrés. L’ordre suivant est : contrat, backend puis interface de création d’une audition à organiser avec ses attributs, sans créneau ni affectations ; intervenants et compétences ; disponibilités ; propositions sans réservation puis confirmation atomique backend. Le contexte dossier sera défini avant d’appliquer la préférence de défenseur. Chaque étape reste une petite PR avec contrat et critères de fin propres.
+Les lieux sont livrés. L’ordre suivant est : contrat, backend puis interface de création d’une audition à organiser avec ses attributs, sans créneau ni affectations ; intervenants et compétences ; disponibilités ; propositions sans réservation puis confirmation atomique backend. Le rattachement est identifié par le numéro de dossier externe ; sa représentation interne et le défenseur habituel seront définis avant d’appliquer cette préférence. Chaque étape reste une petite PR avec contrat et critères de fin propres.
 
 La PR #32 initiale sur `heard_person` n’a pas été fusionnée. Son implémentation n’est pas retenue : la révision remplace son diff par ce cadrage documentaire, sans table personne, migration V5, scopes `heard-persons.*` ou écran Personnes dans la version proposée. L’historique Git conserve les travaux antérieurs pour consultation ; il ne constitue pas un état fonctionnel à fusionner.
 
 Si l’ancienne version de cette branche a été testée sur une base locale et y a appliqué V5, cette révision documentaire ne l’annule pas. Conserver les données et l’historique Flyway, et diagnostiquer cette base avant une prochaine migration ; ne pas supprimer le volume, effacer la table, réparer l’historique ou réutiliser V5 avec un contenu différent pour contourner le problème.
 
 Les imports/exports, récurrences, calendrier avancé, optimisation financière complète et intégration Entra restent des tâches distinctes. Ne pas annoncer une planification exhaustive tant que ses contraintes et contrôles ne sont pas implémentés et vérifiés.
+
+
+## Précisions du 1er décembre 2026
+
+Le numéro personnel désigne un **dossier externe alphanumérique de 10 caractères maximum**. La langue de la personne provient d’un **référentiel backend ajustable, traduit en FR/DE/IT**, dont la liste initiale sera fournie par l’utilisateur.
+
+Nouvelle règle demandée pour les lieux d’organisation : **interdire la suppression physique** et proposer une **désactivation à partir d’une date**, réversible. La réactivation peut également être datée, conformément à la réponse de l’utilisateur. Cette règle doit être livrée dans une PR fonctionnelle séparée ; le code actuellement fusionné permet encore DELETE. Les lieux et leurs références historiques doivent être conservés. Aucun déplacement ou annulation automatique d’une audition n’est décidé par cette correction documentaire.
