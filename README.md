@@ -29,7 +29,7 @@ Second terminal :
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-Le simulateur écoute uniquement `127.0.0.1:9000`. `GET /jwks` publie la clé publique. **`POST /token`** vérifie les identifiants avant d’émettre un JWT dont la durée est configurée par `DEV_IDENTITY_TOKEN_TTL_SECONDS` (300 secondes par défaut), avec `api.read`, `hearing-types.read`, `hearing-types.write`, `hearing-venues.read` et `hearing-venues.write` ; `GET /token` ne délivre plus de jeton (`405`). Les clés privées restent temporaires et aucun jeton ni mot de passe n’est journalisé.
+Le simulateur écoute uniquement `127.0.0.1:9000`. `GET /jwks` publie la clé publique. **`POST /token`** vérifie les identifiants avant d’émettre un JWT dont la durée est configurée par `DEV_IDENTITY_TOKEN_TTL_SECONDS` (300 secondes par défaut), avec `api.read`, `hearing-types.read`, `hearing-types.write`, `hearing-venues.read`, `hearing-venues.write`, `languages.read` et `languages.write` ; `GET /token` ne délivre plus de jeton (`405`). Les clés privées restent temporaires et aucun jeton ni mot de passe n’est journalisé.
 
 Il s’agit d’un compte de développement unique configuré par `DEV_IDENTITY_USERNAME` (défaut `local-user`) et `DEV_IDENTITY_PASSWORD` (obligatoire, 12 caractères minimum, sans valeur par défaut). Ce compte ne correspond ni à un utilisateur Ubuntu ni à un compte Microsoft. Aucun mot de passe n’est stocké en base ; il reste dans la configuration locale et la mémoire du simulateur. Ne pas réutiliser un vrai mot de passe personnel. Ce mécanisme n’est pas un serveur OAuth ni une authentification de production ; pas de création de compte, MFA, renouvellement ou révocation.
 
@@ -41,7 +41,7 @@ python3 dev/compose_smoke.py
 
 Le script utilise les ports par défaut et `local-user`. Pour un autre compte, exporter `DEV_IDENTITY_USERNAME`. La CI fournit un mot de passe éphémère par variable d’environnement ; en terminal il est demandé si cette variable n’est pas définie. Le script ne charge pas `.env` : pour un utilisateur autre que `local-user`, exporter `DEV_IDENTITY_USERNAME` dans le terminal de test.
 
-Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: application/json`, objet avec uniquement les champs texte `username` et `password`. Réponse valide : `200` avec `access_token`, `token_type: Bearer`, `expires_in` (durée configurée en secondes) et `scope: api.read hearing-types.read hearing-types.write hearing-venues.read hearing-venues.write`. Mauvais identifiants : `401` générique sans jeton. Les entrées mal formées sont rejetées. Le client ne peut choisir ni sujet, audience ni scope.
+Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: application/json`, objet avec uniquement les champs texte `username` et `password`. Réponse valide : `200` avec `access_token`, `token_type: Bearer`, `expires_in` (durée configurée en secondes) et `scope: api.read hearing-types.read hearing-types.write hearing-venues.read hearing-venues.write languages.read languages.write`. Mauvais identifiants : `401` générique sans jeton. Les entrées mal formées sont rejetées. Le client ne peut choisir ni sujet, audience ni scope.
 
 
 ## Contrat de sécurité
@@ -54,6 +54,8 @@ Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: applic
 | `POST /api/hearing-types`, `PUT /api/hearing-types/{id}`, `PUT /api/hearing-types/{id}/status` et `DELETE /api/hearing-types/{id}?version={version}` | Profil `postgres`, droit `hearing-types.write` |
 | `GET /api/hearing-venues` et `GET /api/hearing-venues/{id}` | Profil `postgres`, droit `hearing-venues.read` |
 | `POST /api/hearing-venues`, `PUT /api/hearing-venues/{id}` et `PUT /api/hearing-venues/{id}/status` | Profil `postgres`, droit `hearing-venues.write` |
+| `GET /api/languages` et `GET /api/languages/{id}` | Profil `postgres`, droit `languages.read` |
+| `POST /api/languages` et `PUT /api/languages/{id}` | Profil `postgres`, droit `languages.write` |
 | Toute autre route ou méthode | Refusée par défaut |
 
 Jeton absent/invalide : `401`. JWT valide sans scope requis : `403`. Seul RS256 est accepté avec une clé du JWKS configuré. Signature, issuer exact, audience et expiration obligatoire sont vérifiés ; `nbf` est vérifié s’il est présent. Tolérance d’horloge : 60 secondes. Les scopes `scope` ou `scp` deviennent des autorités `SCOPE_…`. L’identité n’accorde pas de permission sans règle explicite.
@@ -365,3 +367,10 @@ La suppression des lieux est désormais interdite. V8 révoque DELETE et ajoute 
 
 
 Le menu central **Paramètres** regroupe **Types d’audition** et **Lieu d’audition**, avec traductions françaises, allemandes et italiennes. Les sous-menus suivent les droits de consultation ; les commandes de langue et de déconnexion restent à droite. Voir la [navigation des paramètres](docs/frontend/hearing-venues.md#navigation-des-paramètres).
+
+
+## Référentiel backend des langues
+
+V9 ajoute les 86 entrées de la nouvelle liste nettoyée avec les libellés DE/FR/IT, hors doublon Mandinka marqué **. Les [données initiales](docs/data/languages-initial.csv) distinguent codes locaux stables et indicatifs linguistiques facultatifs. Aucun rapprochement incertain n’est utilisé pour qualifier un interprète.
+
+L’API permet consultation, création et modification avec les droits languages.read / languages.write. Reconstruire API et simulateur, puis se reconnecter pour recevoir ces droits ; aucun nouveau paramètre .env. L’écran Angular de gestion et le sélecteur des auditions ne sont pas encore livrés. Voir le [contrat et l’ordre d’intégration](docs/api/languages.md) : fusionner d’abord la PR #35 (V8), puis cette tranche (V9), sans modifier les anciennes migrations.
