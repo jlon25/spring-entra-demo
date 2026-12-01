@@ -53,7 +53,7 @@ Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: applic
 | `GET /api/hearing-types` et `GET /api/hearing-types/{id}` | Profil `postgres`, droit `hearing-types.read` |
 | `POST /api/hearing-types`, `PUT /api/hearing-types/{id}`, `PUT /api/hearing-types/{id}/status` et `DELETE /api/hearing-types/{id}?version={version}` | Profil `postgres`, droit `hearing-types.write` |
 | `GET /api/hearing-venues` et `GET /api/hearing-venues/{id}` | Profil `postgres`, droit `hearing-venues.read` |
-| `POST /api/hearing-venues`, `PUT /api/hearing-venues/{id}` et `DELETE /api/hearing-venues/{id}?version={version}` | Profil `postgres`, droit `hearing-venues.write` |
+| `POST /api/hearing-venues`, `PUT /api/hearing-venues/{id}` et `PUT /api/hearing-venues/{id}/status` | Profil `postgres`, droit `hearing-venues.write` |
 | Toute autre route ou méthode | Refusée par défaut |
 
 Jeton absent/invalide : `401`. JWT valide sans scope requis : `403`. Seul RS256 est accepté avec une clé du JWKS configuré. Signature, issuer exact, audience et expiration obligatoire sont vérifiés ; `nbf` est vérifié s’il est présent. Tolérance d’horloge : 60 secondes. Les scopes `scope` ou `scp` deviennent des autorités `SCOPE_…`. L’identité n’accorde pas de permission sans règle explicite.
@@ -351,7 +351,7 @@ Cette révision ne modifie ni le code, ni `.env`, ni la base : aucune reconstruc
 
 ## Lieux d’audition
 
-Le sous-menu **Paramètres → Lieu d’audition** permet de consulter, créer, modifier et supprimer des lieux d’organisation des auditions avec **le libellé uniquement**, conformément au choix retenu. Aucun champ d’adresse, géocodage, réservation ou désactivation n’est ajouté. L’identifiant stable et la version protègent les modifications concurrentes ; les libellés ne sont pas traduits automatiquement et ne sont pas uniques.
+Le sous-menu **Paramètres → Lieu d’audition** permet de consulter, créer, modifier, désactiver et réactiver des lieux d’organisation des auditions avec **le libellé uniquement**, conformément au choix retenu. Aucune adresse, géocodage ou réservation n’est ajouté ; les changements d’état sont datés. L’identifiant stable et la version protègent les modifications concurrentes ; les libellés ne sont pas traduits automatiquement et ne sont pas uniques.
 
 La migration V5 crée le référentiel, avec droits `hearing-venues.read` et `hearing-venues.write` distincts. Après sauvegarde, reconstruire API, identité et frontend puis se reconnecter pour recevoir les nouveaux droits, sans supprimer les volumes ni modifier `.env`. Voir le [guide frontend](docs/frontend/hearing-venues.md) et le [contrat API](docs/api/hearing-venues.md).
 
@@ -361,7 +361,7 @@ L’ancienne PR #32 de personnes autonomes n’a pas été déployée sur la VM,
 V6 ajoute les lieux initiaux **Altstätten, Basel, Bern, Boudry, Chiasso, Wabern et Zürich**. Elle complète les libellés manquants sans modifier les lieux déjà présents à l’identique ; V5 reste inchangée pour les installations ayant déjà testé cette PR. Les lieux de résidence des interprètes seront traités séparément plus tard pour le calcul des trajets.
 
 
-La suppression d’un lieu d’organisation exige une confirmation et sa version, avec le droit `hearing-venues.write`. V7 accorde le droit SQL DELETE sur les lieux. Une modification concurrente ou une référence protégée empêche la suppression (`409`) ; les futures auditions devront utiliser une clé étrangère restrictive. L’action est définitive, et les lieux initiaux supprimés ne sont pas recréés au redémarrage. Consulter le [parcours de suppression](docs/frontend/hearing-venues.md#supprimer-un-lieu). Sauvegarder avant les essais ; aucun nouveau paramètre `.env`.
+La suppression des lieux est désormais interdite. V8 révoque DELETE et ajoute une chronologie de désactivation/réactivation à dates choisies, protégée par la version du lieu et le droit `hearing-venues.write`. La date est inclusive (jour courant Europe/Zurich) ; les changements futurs sont conservés et l’état évolue sans cron. Les références et les données restent enregistrées ; aucune audition n’est déplacée ou annulée automatiquement. Les lieux supprimés avec une ancienne version ne sont pas recréés. Consulter le [parcours daté](docs/frontend/hearing-venues.md#désactiver-ou-réactiver-à-une-date). Sauvegarder puis reconstruire API et frontend ; aucun nouveau paramètre `.env`.
 
 
 Le menu central **Paramètres** regroupe **Types d’audition** et **Lieu d’audition**, avec traductions françaises, allemandes et italiennes. Les sous-menus suivent les droits de consultation ; les commandes de langue et de déconnexion restent à droite. Voir la [navigation des paramètres](docs/frontend/hearing-venues.md#navigation-des-paramètres).

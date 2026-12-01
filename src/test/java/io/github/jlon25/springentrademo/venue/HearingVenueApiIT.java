@@ -10,7 +10,10 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -39,6 +42,10 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -51,9 +58,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** Real HTTP, signed JWT/JWKS and PostgreSQL; run against an isolated DB with -Ppostgres-it. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("postgres")
+@Import(HearingVenueApiIT.FixedClockConfiguration.class)
 class HearingVenueApiIT {
 
     private static final UUID PRE_V4_ID = PostgresIntegrationFixture.PRE_V4_ID;
+    private static final LocalDate TODAY = LocalDate.of(2030, 3, 31);
     private static final String PATH = "/api/hearing-venues";
     private static final String READ = "hearing-venues.read";
     private static final String WRITE = "hearing-venues.write";
@@ -98,7 +107,9 @@ class HearingVenueApiIT {
         Map<?, ?> created = object(response);
         String id = created.get("id").toString();
         assertThat(UUID.fromString(id)).isNotNull();
-        assertThat(created.size()).isEqualTo(3);
+        assertThat(created.size()).isEqualTo(5);
+        assertThat(created.get("active")).isEqualTo(true);
+        assertThat(created.get("statusChanges")).isEqualTo(List.of());
         assertThat(created.get("label")).isEqualTo(label);
         assertThat(number(created, "version")).isZero();
         assertThat(response.headers().firstValue("Location")).hasValue(PATH + "/" + id);
@@ -233,7 +244,7 @@ class HearingVenueApiIT {
                         """)) {
             assertThat(rows.next()).isTrue();
             for (int index = 1; index <= 3; index++) assertThat(rows.getBoolean(index)).isTrue();
-            assertThat(rows.getBoolean(4)).isTrue();
+            assertThat(rows.getBoolean(4)).isFalse();
         }
         try (Connection connection = appConnection(); var statement = connection.prepareStatement(
                 "SELECT label, active, version FROM auditions.hearing_type WHERE id = ?")) {
@@ -277,144 +288,250 @@ class HearingVenueApiIT {
             UUID expected = UUID.fromString("e8095afd-60eb-44f0-83a5-32dfba76910" + (index + 2));
             assertThat(locations.get(added.get(index))).containsExactly(Map.of("id", expected, "version", 0L));
         }
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("7");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("8");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(venueSnapshot()).isEqualTo(locations);
     }
 
     @Test
-    void deletionRequiresWriteScopeAndCurrentVersionAndDoesNotReseedDeletedRows() throws Exception {
-        String path = PATH + "/" + create().get("id");
+    void physicalDeletionIsDeniedEvenWithWriteScopeAndApplicationSqlCannotDelete() throws Exception {
+        String id = create().get("id").toString();
+        String path = PATH + "/" + id;
         assertThat(request("DELETE", path + "?version=0", null, null).statusCode()).isEqualTo(401);
-        assertThat(request("DELETE", path + "?version=0", null, "not-a-jwt").statusCode()).isEqualTo(401);
-        for (String scope : List.of(READ, "api.read", "hearing-types.write")) {
-            assertThat(request("DELETE", path + "?version=0", null, token(scope)).statusCode()).isEqualTo(403);
+        for (String scopes : List.of(READ, WRITE, BOTH)) {
+            assertThat(request("DELETE", path + "?version=0", null, token(scopes)).statusCode()).isEqualTo(403);
         }
-        for (String query : List.of("", "?version=", "?version=-1", "?version=0.5",
-                "?version=invalid", "?version=9223372036854775808")) {
-            assertProblem(request("DELETE", path + query, null, token(WRITE)), 400);
+        try (Connection connection = appConnection(); var statement = connection.prepareStatement(
+                "DELETE FROM auditions.hearing_venue WHERE id = ?")) {
+            statement.setObject(1, UUID.fromString(id));
+            assertThatThrownBy(statement::executeUpdate).isInstanceOfSatisfying(SQLException.class,
+                    error -> assertThat(error.getSQLState()).isEqualTo("42501"));
         }
-        assertProblem(request("DELETE", PATH + "/invalid?version=0", null, token(WRITE)), 400);
-        assertProblem(request("DELETE", PATH + "/" + UUID.randomUUID() + "?version=0", null, token(WRITE)), 404);
-        assertThat(request("PUT", path, Map.of("label", "Fictitious-updated", "version", 0),
-                token(WRITE)).statusCode()).isEqualTo(200);
-        assertProblem(request("DELETE", path + "?version=0", null, token(WRITE)), 409);
-        assertThat(number(object(request("GET", path, null, token(READ))), "version")).isEqualTo(1);
-        HttpResponse<String> deleted = request("DELETE", path + "?version=1", null, token(WRITE));
-        assertThat(deleted.statusCode()).isEqualTo(204);
-        assertThat(deleted.body()).isEmpty();
-        assertProblem(request("GET", path, null, token(READ)), 404);
-        assertProblem(request("DELETE", path + "?version=1", null, token(WRITE)), 404);
-        assertThat(flyway.migrate().migrationsExecuted).isZero();
-        assertProblem(request("GET", path, null, token(READ)), 404);
+        assertThat(request("GET", path, null, token(READ)).statusCode()).isEqualTo(200);
     }
 
     @Test
-    void concurrentUpdateAndDeletionCannotBothConsumeTheSameVersion() throws Exception {
+    void datedDeactivationAndReactivationAreInclusiveWithoutAJobOrDeletingReferences() throws Exception {
+        Map<?, ?> created = create();
+        String id = created.get("id").toString();
+        String path = PATH + "/" + id;
+        LocalDate stop = TODAY.plusDays(2);
+        LocalDate resume = stop.plusDays(3);
+        HttpResponse<String> stopped = status(path, false, stop, 0, token(WRITE));
+        assertThat(stopped.statusCode()).isEqualTo(200);
+        assertThat(object(stopped).get("active")).isEqualTo(true);
+        assertThat(number(object(stopped), "version")).isEqualTo(1);
+        assertThat(status(path, true, resume, 1, token(WRITE)).statusCode()).isEqualTo(200);
+
+        assertActiveAt(path, stop.minusDays(1), true);
+        assertActiveAt(path, stop, false);
+        assertActiveAt(path, resume.minusDays(1), false);
+        assertActiveAt(path, resume, true);
+        assertActiveAt(path, resume.plusDays(1), true);
+        assertListedAt(id, stop, false);
+        assertListedAt(id, resume, true);
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+        assertActiveAt(path, stop, false); // Persisted dates determine state after migration/reload.
+        assertThat(object(request("GET", path, null, token(READ))).get("statusChanges"))
+                .isEqualTo(List.of(Map.of("effectiveDate", stop.toString(), "active", false),
+                        Map.of("effectiveDate", resume.toString(), "active", true)));
+        try (Connection connection = appConnection(); var statement = connection.prepareStatement(
+                "SELECT id FROM auditions.hearing_venue WHERE id = ?")) {
+            statement.setObject(1, UUID.fromString(id));
+            try (var rows = statement.executeQuery()) { assertThat(rows.next()).isTrue(); }
+        }
+    }
+
+    @Test
+    void todayInZurichAndPastValidationAreDeterministicAcrossTheClockBoundary() throws Exception {
+        // The fixed instant is still March 30 UTC, but March 31 in Europe/Zurich.
+        String path = PATH + "/" + create().get("id");
+        assertThat(status(path, false, TODAY.minusDays(1), 0, token(WRITE)).statusCode()).isEqualTo(400);
+        assertThat(status(path, false, TODAY, 0, token(WRITE)).statusCode()).isEqualTo(200);
+        assertThat(object(request("GET", path, null, token(READ))).get("active")).isEqualTo(false);
+        assertActiveAt(path, TODAY.minusDays(1), true);
+        assertActiveAt(path, TODAY, false);
+    }
+
+    @Test
+    void sameDayReplacementAndFurtherCyclesPreserveOtherDatesAndLabelEditsPreserveTheTimeline() throws Exception {
+        String path = PATH + "/" + create().get("id");
+        LocalDate stop = TODAY.plusDays(1);
+        LocalDate resume = TODAY.plusDays(2);
+        LocalDate later = TODAY.plusDays(4);
+        assertThat(status(path, false, stop, 0, token(WRITE)).statusCode()).isEqualTo(200);
+        assertThat(status(path, true, resume, 1, token(WRITE)).statusCode()).isEqualTo(200);
+        assertThat(status(path, false, later, 2, token(WRITE)).statusCode()).isEqualTo(200);
+        assertThat(status(path, true, stop, 3, token(WRITE)).statusCode()).isEqualTo(200);
+        assertActiveAt(path, stop, true);
+        assertActiveAt(path, later, false);
+        Map<?, ?> current = object(request("GET", path, null, token(READ)));
+        assertThat(((List<?>) current.get("statusChanges")).size()).isEqualTo(3);
+        HttpResponse<String> edited = request("PUT", path, Map.of("label", "Fictitious-retained", "version", 4), token(WRITE));
+        assertThat(edited.statusCode()).isEqualTo(200);
+        assertThat(object(edited).get("statusChanges")).isEqualTo(current.get("statusChanges"));
+        assertThat(number(object(edited), "version")).isEqualTo(5);
+        assertProblem(status(path, false, stop, 3, token(WRITE)), 409);
+    }
+
+    @Test
+    void schedulingRequiresWriteScopeAndStrictValidatedDatesValuesAndVersions() throws Exception {
+        String path = PATH + "/" + create().get("id");
+        Map<String, Object> valid = Map.of("active", false, "effectiveDate", TODAY.toString(), "version", 0);
+        assertThat(request("PUT", path + "/status", valid, null).statusCode()).isEqualTo(401);
+        for (String scope : List.of(READ, "api.read", "hearing-types.write")) {
+            assertThat(request("PUT", path + "/status", valid, token(scope)).statusCode()).isEqualTo(403);
+        }
+        List<Map<String, Object>> invalid = new ArrayList<>();
+        invalid.add(Map.of());
+        for (String field : List.of("active", "effectiveDate", "version")) {
+            Map<String, Object> missing = new LinkedHashMap<>(valid); missing.remove(field); invalid.add(missing);
+            Map<String, Object> nil = new LinkedHashMap<>(valid); nil.put(field, null); invalid.add(nil);
+        }
+        for (Object date : List.of("", "not-a-date", "2030-02-30", "31.03.2030", "2030-3-31",
+                "2030-03-31T00:00:00Z", " 2030-03-31", "2030-03-31 ",
+                "0000-01-01", "+10000-01-01", 20300331, List.of(2030, 3, 31))) {
+            Map<String, Object> payload = new LinkedHashMap<>(valid); payload.put("effectiveDate", date); invalid.add(payload);
+        }
+        for (Object active : List.of("false", 0)) {
+            Map<String, Object> payload = new LinkedHashMap<>(valid); payload.put("active", active); invalid.add(payload);
+        }
+        for (Object version : List.of(-1, "0", 0.5, true)) {
+            Map<String, Object> payload = new LinkedHashMap<>(valid); payload.put("version", version); invalid.add(payload);
+        }
+        Map<String, Object> extra = new LinkedHashMap<>(valid); extra.put("label", "Forbidden"); invalid.add(extra);
+        for (int fixtureIndex = 0; fixtureIndex < invalid.size(); fixtureIndex++) {
+            HttpResponse<String> response = request("PUT", path + "/status", invalid.get(fixtureIndex), token(WRITE));
+            // Only fixture index, not payload values, is included in diagnostic failures.
+            assertThat(response.statusCode()).as("Invalid scheduling fixture %s", fixtureIndex).isEqualTo(400);
+            assertProblem(response, 400);
+        }
+        assertProblem(request("PUT", PATH + "/not-a-uuid/status", valid, token(WRITE)), 400);
+        assertProblem(request("PUT", PATH + "/" + UUID.randomUUID() + "/status", valid, token(WRITE)), 404);
+        for (String invalidDate : List.of("2030-02-30", "2030-3-31", "2030-03-31T00:00:00Z",
+                "0000-01-01", "2030-03-31%20", "")) {
+            assertProblem(request("GET", path + "?onDate=" + invalidDate, null, token(READ)), 400);
+            assertProblem(request("GET", PATH + "?onDate=" + invalidDate, null, token(READ)), 400);
+        }
+        assertProblem(request("GET", PATH + "?active=not-boolean", null, token(READ)), 400);
+        assertThat(number(object(request("GET", path, null, token(READ))), "version")).isZero();
+        assertThat(object(request("GET", path, null, token(READ))).get("statusChanges")).isEqualTo(List.of());
+    }
+
+    @Test
+    void concurrentLabelAndStateChangesCannotBothConsumeOneVersion() throws Exception {
         String path = PATH + "/" + create().get("id");
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         String bearer = token(WRITE);
         try (var executor = Executors.newFixedThreadPool(2)) {
-            var deletion = executor.submit(() -> {
+            var state = executor.submit(() -> {
                 ready.countDown();
                 if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Race did not start");
-                return request("DELETE", path + "?version=0", null, bearer).statusCode();
+                return status(path, false, TODAY, 0, bearer).statusCode();
             });
-            var update = executor.submit(() -> concurrentUpdate(path, "Fictitious-race", bearer, ready, start));
+            var label = executor.submit(() -> concurrentUpdate(path, "Fictitious-race", bearer, ready, start));
             assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
             start.countDown();
-            int deleted = deletion.get(20, TimeUnit.SECONDS);
-            int updated = update.get(20, TimeUnit.SECONDS);
-            assertThat((deleted == 204 && updated == 404) || (deleted == 409 && updated == 200)).isTrue();
-            if (deleted == 204) {
-                assertProblem(request("GET", path, null, token(READ)), 404);
-            }
-            else {
-                assertThat(number(object(request("GET", path, null, token(READ))), "version")).isEqualTo(1);
-            }
+            assertThat(List.of(state.get(20, TimeUnit.SECONDS), label.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(200, 409);
         }
+        assertThat(number(object(request("GET", path, null, token(READ))), "version")).isEqualTo(1);
     }
 
     @Test
-    void referencedVenueReturnsSafeConflictAndPreservesBothRows() throws Exception {
-        UUID id = UUID.fromString(create().get("id").toString());
-        // Test-only table in the isolated database; no production relationship is introduced.
+    void concurrentStateChangesCannotBothConsumeOneVersion() throws Exception {
+        String path = PATH + "/" + create().get("id");
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        String bearer = token(WRITE);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> {
+                ready.countDown(); start.await(10, TimeUnit.SECONDS);
+                return status(path, false, TODAY, 0, bearer).statusCode();
+            });
+            var second = executor.submit(() -> {
+                ready.countDown(); start.await(10, TimeUnit.SECONDS);
+                return status(path, true, TODAY.plusDays(1), 0, bearer).statusCode();
+            });
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue(); start.countDown();
+            assertThat(List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(200, 409);
+        }
+        Map<?, ?> current = object(request("GET", path, null, token(READ)));
+        assertThat(number(current, "version")).isEqualTo(1);
+        assertThat((List<?>) current.get("statusChanges")).hasSize(1);
+    }
+
+    @Test
+    void stateTableHasNoDeletePrivilegeAndAReferencedVenueCanStillBeDeactivated() throws Exception {
+        String id = create().get("id").toString();
+        String path = PATH + "/" + id;
         String fixture = "auditions.venue_reference_" + UUID.randomUUID().toString().replace("-", "");
         try (Connection connection = migratorConnection(); var statement = connection.createStatement()) {
             statement.execute("CREATE TABLE " + fixture
                     + " (venue_id uuid NOT NULL REFERENCES auditions.hearing_venue(id) ON DELETE RESTRICT)");
             try {
                 try (var insert = connection.prepareStatement("INSERT INTO " + fixture + " (venue_id) VALUES (?)")) {
-                    insert.setObject(1, id);
-                    insert.executeUpdate();
+                    insert.setObject(1, UUID.fromString(id)); insert.executeUpdate();
                 }
-                // PostgreSQL 18 reports ON DELETE RESTRICT as restrict_violation, not foreign_key_violation.
-                try (Connection app = appConnection(); var delete = app.prepareStatement(
-                        "DELETE FROM auditions.hearing_venue WHERE id = ? AND version = 0")) {
-                    delete.setObject(1, id);
-                    assertThatThrownBy(delete::executeUpdate).isInstanceOfSatisfying(SQLException.class,
-                            error -> assertThat(error.getSQLState()).isEqualTo("23001"));
-                }
-                HttpResponse<String> refused = request("DELETE", PATH + "/" + id + "?version=0", null, token(WRITE));
-                assertProblem(refused, 409);
-                assertThat(refused.body()).doesNotContain("23503", "23001", "SQLException", "DELETE FROM", fixture);
-                assertThat(request("GET", PATH + "/" + id, null, token(READ)).statusCode()).isEqualTo(200);
+                assertThat(status(path, false, TODAY, 0, token(WRITE)).statusCode()).isEqualTo(200);
+                assertThat(request("GET", path, null, token(READ)).statusCode()).isEqualTo(200);
                 try (var rows = statement.executeQuery("SELECT count(*) FROM " + fixture)) {
-                    assertThat(rows.next()).isTrue();
-                    assertThat(rows.getInt(1)).isEqualTo(1);
+                    assertThat(rows.next()).isTrue(); assertThat(rows.getLong(1)).isEqualTo(1);
                 }
             }
-            finally {
-                statement.execute("DROP TABLE " + fixture);
-            }
+            finally { statement.execute("DROP TABLE " + fixture); }
         }
-        assertThat(request("DELETE", PATH + "/" + id + "?version=0", null, token(WRITE)).statusCode()).isEqualTo(204);
-    }
-
-    @Test
-    void appliedSeedMigrationDoesNotRestoreADeletedDefaultVenue() throws Exception {
-        UUID id = UUID.fromString("e8095afd-60eb-44f0-83a5-32dfba769103");
-        String path = PATH + "/" + id;
-        Map<?, ?> original = object(request("GET", path, null, token(READ)));
-        try {
-            assertThat(request("DELETE", path + "?version=" + number(original, "version"), null,
-                    token(WRITE)).statusCode()).isEqualTo(204);
-            assertThat(flyway.migrate().migrationsExecuted).isZero();
-            assertProblem(request("GET", path, null, token(READ)), 404);
+        try (Connection connection = appConnection(); var statement = connection.createStatement();
+                var rows = statement.executeQuery("""
+                        SELECT has_table_privilege(current_user, 'auditions.hearing_venue_status', 'SELECT'),
+                               has_table_privilege(current_user, 'auditions.hearing_venue_status', 'INSERT'),
+                               has_table_privilege(current_user, 'auditions.hearing_venue_status', 'UPDATE'),
+                               has_table_privilege(current_user, 'auditions.hearing_venue_status', 'DELETE')
+                        """)) {
+            assertThat(rows.next()).isTrue();
+            for (int index = 1; index <= 3; index++) assertThat(rows.getBoolean(index)).isTrue();
+            assertThat(rows.getBoolean(4)).isFalse();
         }
-        finally {
-            // Restore this shared seed fixture so test execution order cannot affect seed assertions.
-            try (Connection connection = migratorConnection(); var statement = connection.prepareStatement("""
-                    INSERT INTO auditions.hearing_venue (id, label, version) VALUES (?, ?, ?)
-                    ON CONFLICT (id) DO NOTHING
-                    """)) {
-                statement.setObject(1, id);
-                statement.setString(2, original.get("label").toString());
-                statement.setLong(3, number(original, "version"));
-                statement.executeUpdate();
-            }
+        try (Connection connection = appConnection(); var statement = connection.prepareStatement(
+                "INSERT INTO auditions.hearing_venue_status (venue_id, effective_date, active) VALUES (?, ?, true)")) {
+            statement.setObject(1, UUID.randomUUID()); statement.setObject(2, TODAY);
+            assertThatThrownBy(statement::executeUpdate).isInstanceOfSatisfying(SQLException.class,
+                    error -> assertThat(error.getSQLState()).isEqualTo("23503"));
         }
     }
 
-    @Test
-    void bothForeignKeyAndRestrictViolationsProduceSafeConflicts() {
-        var errors = new HearingVenueErrors();
-        for (String sqlState : List.of("23503", "23001")) {
-            var failure = new org.springframework.dao.DataIntegrityViolationException("Fictitious",
-                    new SQLException("Fictitious", sqlState));
-            var problem = errors.referencedVenue(failure);
-            assertThat(problem.getStatus()).isEqualTo(409);
-            assertThat(problem.getDetail()).isEqualTo("The hearing venue is referenced and cannot be removed.");
-        }
+    private HttpResponse<String> status(String path, boolean active, LocalDate date, long version,
+            String bearer) throws Exception {
+        return request("PUT", path + "/status",
+                Map.of("active", active, "effectiveDate", date.toString(), "version", version), bearer);
     }
 
-    @Test
-    void unrelatedIntegrityErrorsAreNotConvertedToConflicts() {
-        var errors = new HearingVenueErrors();
-        var failure = new org.springframework.dao.DataIntegrityViolationException("Fictitious",
-                new SQLException("Fictitious", "23514"));
-        assertThatThrownBy(() -> errors.referencedVenue(failure)).isSameAs(failure);
+    private void assertActiveAt(String path, LocalDate date, boolean active) throws Exception {
+        HttpResponse<String> response = request("GET", path + "?onDate=" + date, null, token(READ));
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(object(response).get("active")).isEqualTo(active);
+    }
+
+    private void assertListedAt(String id, LocalDate date, boolean active) throws Exception {
+        List<?> matching = JSON.readValue(request("GET", PATH + "?active=" + active + "&onDate=" + date,
+                null, token(READ)).body(), List.class);
+        assertThat(matching.stream().filter(Map.class::isInstance).map(Map.class::cast)
+                .anyMatch(row -> id.equals(row.get("id")))).isTrue();
+        List<?> opposite = JSON.readValue(request("GET", PATH + "?active=" + !active + "&onDate=" + date,
+                null, token(READ)).body(), List.class);
+        assertThat(opposite.stream().filter(Map.class::isInstance).map(Map.class::cast)
+                .anyMatch(row -> id.equals(row.get("id")))).isFalse();
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClockConfiguration {
+        @Bean
+        @Primary
+        Clock fixedVenueClock() {
+            return Clock.fixed(Instant.parse("2030-03-30T23:30:00Z"), ZoneId.of("UTC"));
+        }
     }
 
     private static Map<String, List<Map<String, Object>>> venueSnapshot() throws SQLException {

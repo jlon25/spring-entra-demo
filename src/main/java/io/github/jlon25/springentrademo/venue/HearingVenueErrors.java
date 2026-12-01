@@ -1,11 +1,9 @@
 package io.github.jlon25.springentrademo.venue;
 
 import java.util.Comparator;
-import java.sql.SQLException;
 import java.util.List;
 
 import org.springframework.context.annotation.Profile;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -40,18 +38,6 @@ public class HearingVenueErrors {
     @ExceptionHandler(ResponseStatusException.class)
     public ProblemDetail rejectedRequest(ResponseStatusException exception) {
         return ProblemDetail.forStatusAndDetail(exception.getStatusCode(), exception.getReason());
-    }
-
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    public ProblemDetail referencedVenue(DataIntegrityViolationException exception) {
-        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-            if (cause instanceof SQLException sql
-                    && ("23503".equals(sql.getSQLState()) || "23001".equals(sql.getSQLState()))) {
-                return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-                        "The hearing venue is referenced and cannot be removed.");
-            }
-        }
-        throw exception;
     }
 
     public record FieldError(String field, String message) {
