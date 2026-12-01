@@ -389,7 +389,8 @@ class HearingVenueApiIT {
             Map<String, Object> nil = new LinkedHashMap<>(valid); nil.put(field, null); invalid.add(nil);
         }
         for (Object date : List.of("", "not-a-date", "2030-02-30", "31.03.2030", "2030-3-31",
-                "2030-03-31T00:00:00Z", 20300331)) {
+                "2030-03-31T00:00:00Z", " 2030-03-31", "2030-03-31 ",
+                "0000-01-01", "+10000-01-01", 20300331, List.of(2030, 3, 31))) {
             Map<String, Object> payload = new LinkedHashMap<>(valid); payload.put("effectiveDate", date); invalid.add(payload);
         }
         for (Object active : List.of("false", 0)) {
@@ -399,10 +400,19 @@ class HearingVenueApiIT {
             Map<String, Object> payload = new LinkedHashMap<>(valid); payload.put("version", version); invalid.add(payload);
         }
         Map<String, Object> extra = new LinkedHashMap<>(valid); extra.put("label", "Forbidden"); invalid.add(extra);
-        for (var payload : invalid) assertProblem(request("PUT", path + "/status", payload, token(WRITE)), 400);
+        for (int fixtureIndex = 0; fixtureIndex < invalid.size(); fixtureIndex++) {
+            HttpResponse<String> response = request("PUT", path + "/status", invalid.get(fixtureIndex), token(WRITE));
+            // Only fixture index, not payload values, is included in diagnostic failures.
+            assertThat(response.statusCode()).as("Invalid scheduling fixture %s", fixtureIndex).isEqualTo(400);
+            assertProblem(response, 400);
+        }
         assertProblem(request("PUT", PATH + "/not-a-uuid/status", valid, token(WRITE)), 400);
         assertProblem(request("PUT", PATH + "/" + UUID.randomUUID() + "/status", valid, token(WRITE)), 404);
-        assertProblem(request("GET", path + "?onDate=2030-02-30", null, token(READ)), 400);
+        for (String invalidDate : List.of("2030-02-30", "2030-3-31", "2030-03-31T00:00:00Z",
+                "0000-01-01", "2030-03-31%20", "")) {
+            assertProblem(request("GET", path + "?onDate=" + invalidDate, null, token(READ)), 400);
+            assertProblem(request("GET", PATH + "?onDate=" + invalidDate, null, token(READ)), 400);
+        }
         assertProblem(request("GET", PATH + "?active=not-boolean", null, token(READ)), 400);
         assertThat(number(object(request("GET", path, null, token(READ))), "version")).isZero();
         assertThat(object(request("GET", path, null, token(READ))).get("statusChanges")).isEqualTo(List.of());
