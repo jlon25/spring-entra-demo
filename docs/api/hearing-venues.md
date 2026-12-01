@@ -1,76 +1,84 @@
 # API des lieux d’audition
 
-## Portée validée
+## Portée
 
-Le 30 novembre 2026, l’utilisateur a retenu **le libellé uniquement** pour la première version du référentiel des lieux. Le profil `postgres` est requis. Ces lieux désignent les **lieux d’organisation des auditions**. Les lieux de résidence des interprètes seront traités séparément, plus tard, pour préparer le calcul des trajets ; ils ne sont pas enregistrés dans ce référentiel.
+Les lieux sont les **lieux d’organisation des auditions**. Les résidences des interprètes et le calcul des trajets seront traités séparément. Le profil `postgres` est requis.
 
-Cette tranche permet de créer, consulter, modifier et supprimer un lieu. L’identifiant et la version sont techniques. Aucune adresse, coordonnée, capacité, disponibilité, réservation de salle, activation ou recherche de trajet n’est ajoutée. Aucune entité personne autonome n’est réintroduite.
+Le libellé reste la seule information descriptive. Identifiant, version et changements d’état datés gèrent le cycle de vie. Aucune adresse, réservation de salle ou audition n’est créée ici.
+
+Depuis la demande du 1er décembre 2026, la **suppression physique des lieux est interdite**, même sans dépendance. Désactivation et réactivation peuvent toutes deux être programmées à une date choisie.
 
 ## Contrat HTTP
 
 | Route | Permission | Résultat |
 | --- | --- | --- |
-| `GET /api/hearing-venues` | `hearing-venues.read` | `200`, liste triée par libellé puis identifiant |
-| `GET /api/hearing-venues/{id}` | `hearing-venues.read` | `200` ou `404` |
-| `POST /api/hearing-venues` | `hearing-venues.write` | `201`, représentation créée et en-tête Location |
-| `PUT /api/hearing-venues/{id}` | `hearing-venues.write` | `200`, représentation mise à jour ; `404` si absent, `409` si version périmée |
-| `DELETE /api/hearing-venues/{id}?version={version}` | `hearing-venues.write` | `204` sans corps ; `400` version absente/invalide/négative, `404` absent, `409` conflit |
+| GET /api/hearing-venues?active=true&onDate=YYYY-MM-DD | hearing-venues.read | 200, lieux actifs à la date choisie, triés par libellé puis UUID |
+| GET /api/hearing-venues?active=false&onDate=YYYY-MM-DD | hearing-venues.read | 200, lieux inactifs à cette date |
+| GET /api/hearing-venues/{id}?onDate=YYYY-MM-DD | hearing-venues.read | 200 ou 404, y compris pour un lieu inactif |
+| POST /api/hearing-venues | hearing-venues.write | 201, représentation créée et Location |
+| PUT /api/hearing-venues/{id} | hearing-venues.write | 200, modification du libellé avec version |
+| PUT /api/hearing-venues/{id}/status | hearing-venues.write | 200, programmation ou correction d’état avec version |
+| DELETE /api/hearing-venues/{id} | aucune | Interdit, même avec le droit d’écriture |
 
-Exemple fictif de création :
+`active` vaut true par défaut. `onDate` est facultatif : le défaut est le jour courant en **Europe/Zurich**. La consultation peut porter sur une date passée ou future. Les dates sont des jours calendaires ISO YYYY-MM-DD, sans heure ; un changement s’applique dès le début du jour indiqué dans ce fuseau.
+
+Création : `{"label":"Lieu fictif A"}`. Modification du libellé : `{"label":"Lieu fictif B","version":0}`.
+
+La représentation conserve `id`, `label`, `version` et ajoute `active` à la date consultée et `statusChanges`, la chronologie des changements datés :
 
 ```json
-{"label":"Lieu fictif A"}
+{
+  "id": "11111111-1111-4111-8111-111111111111",
+  "label": "Lieu fictif A",
+  "version": 2,
+  "active": true,
+  "statusChanges": [
+    {"effectiveDate": "2027-01-10", "active": false},
+    {"effectiveDate": "2027-01-20", "active": true}
+  ]
+}
 ```
 
-Réponse :
+Cet exemple illustre une consultation avant le 10 janvier 2027. Le lieu sera inactif du 10 au 19 inclus et actif à partir du 20. Avant son premier changement, il est actif. L’état correspond au dernier changement dont la date est inférieure ou égale à la date consultée ; aucun cron ou redémarrage n’est nécessaire pour le faire évoluer.
+
+## Programmer ou corriger un changement
 
 ```json
-{"id":"11111111-1111-4111-8111-111111111111","label":"Lieu fictif A","version":0}
+{"active":false,"effectiveDate":"2027-01-10","version":0}
 ```
 
-Pour modifier, transmettre `label` et la `version` réellement lue. L’UUID généré par le backend reste stable lors d’un changement de libellé. La version est un entier 64 bits, initialement zéro, et s’incrémente à chaque modification acceptée.
+Les trois propriétés sont obligatoires. Une date d’effet passée par rapport au jour courant suisse est refusée pour préserver les périodes déjà écoulées. Aujourd’hui et les dates futures sont acceptés.
 
-Le libellé est obligatoire, normalisé par suppression des espaces de bord (`String.strip`) et limité à 120 unités UTF-16. Choix technique cohérent avec les types : **les libellés ne sont pas uniques** ; deux lieux peuvent avoir le même libellé mais des UUID différents. Aucune fusion de lieux n’est déduite de leur texte. Si leur distinction visuelle devient insuffisante, préciser le modèle avant d’ajouter des informations ou une règle d’unicité.
+Il existe au plus un changement par lieu et par date. Une nouvelle écriture à la **même date** remplace l’état prévu à cette date et incrémente la version du lieu ; toutes les autres dates restent enregistrées. La confirmation présente cette conséquence.
 
-Seuls les champs prévus sont acceptés. Les champs inconnus (dont une adresse non prévue), UUID invalides, valeurs mal typées et versions absentes/négatives sont refusés. Les erreurs de validation utilisent `400 application/problem+json`, avec des erreurs de champ lorsque possible et sans valeur rejetée.
+Pour neutraliser une désactivation future, enregistrer à sa date un état actif, après vérification de toute la chronologie. Pour déplacer un changement, neutraliser l’ancienne date puis programmer la nouvelle : programmer seulement une nouvelle date ne supprime pas l’ancienne. Les écritures ne garantissent pas qu’aucun autre changement ultérieur n’existe ; le consulter dans la liste.
 
-## Sécurité et concurrence
+Les transitions répétant un état sont permises et ne créent pas de nouvelle dépendance métier. Une réactivation à une date donnée ne supprime pas une désactivation déjà prévue plus tard.
 
-Un JWT absent ou invalide produit `401` ; un droit insuffisant produit `403`. Les droits des types et `api.read` ne donnent pas accès aux lieux. Le droit d’écriture n’implique pas celui de lecture. Les autres routes/méthodes restent refusées par défaut ; seule la route DELETE documentée ci-dessus est autorisée pour la suppression.
+## Validation, droits et concurrence
 
-La modification SQL compare atomiquement UUID et version. Si la ressource existe mais a changé, l’API retourne `409` ; le client conserve le brouillon et propose un rechargement explicite, sans réessayer silencieusement avec une version plus récente. Une ressource absente produit `404`.
+Le libellé est obligatoire, normalisé par String.strip et limité à 120 unités UTF-16. Les libellés ne sont pas uniques ; l’UUID distingue les lieux. Changer la langue d’interface ne traduit pas le libellé métier.
 
-Les libellés saisis restent des données métier : changer la langue de l’interface ne les traduit pas.
+Champs inconnus, types invalides, UUID/date invalides, version absente/négative, date d’effet passée : 400 application/problem+json. Absence du lieu : 404. Version périmée : 409, avec rechargement explicite puis nouvelle confirmation. Aucune valeur rejetée, SQL, jeton ou trace interne dans les erreurs.
 
-## Stockage et reprise
+JWT absent/invalide : 401 ; droit insuffisant : 403. Les droits types et api.read ne donnent pas accès aux lieux. Le droit d’écriture n’implique pas la lecture. DELETE est refusé par Spring Security même pour un compte disposant de hearing-venues.write.
 
-V5 crée `hearing_venue` et accorde SELECT, INSERT et UPDATE au compte applicatif, sans DELETE ni droit DDL. V7 ajoute le droit DELETE uniquement sur cette table pour le compte applicatif. V1 à V6 restent inchangées et les types d’audition sont conservés. Aucun changement de version Java/Spring, Maven, PostgreSQL ou de dépendance n’est requis.
+La version du lieu protège le libellé et sa programmation. La comparaison de version, son incrément et l’écriture de la transition forment une transaction unique ; deux écritures concurrentes d’une même version ne réussissent pas toutes les deux. Modifier le libellé conserve les changements d’état.
 
-L’utilisateur a confirmé n’avoir jamais déployé l’ancienne PR #32 créant `heard_person`. V5 n’existe pas sur la branche principale avant cette tranche ; elle peut donc créer les lieux sur la base V4 attendue.
+## Stockage, migration et reprise
 
-Sur une autre base qui aurait malgré tout appliqué l’ancienne V5, arrêter et diagnostiquer la divergence avant migration. Ne pas supprimer de volume, remplacer un checksum ou forcer un `repair` pour accepter deux contenus différents sous V5. Les commits de l’ancienne proposition ne doivent pas être déployés.
+V1 à V7 restent inchangées. **V8** crée une table des changements datés, conserve toutes les lignes de lieux et **révoque DELETE sur hearing_venue** pour le compte applicatif. Les changements sont liés au lieu par une référence restrictive et une clé composée du lieu et de la date. L’application peut les consulter, insérer et modifier, sans droit de suppression de lieux ni de DDL.
 
-Sauvegarder avant mise à jour, conserver `.env` et les volumes puis reconstruire l’API et le frontend. Le simulateur doit aussi être reconstruit pour émettre les nouveaux scopes. Les tests d’intégration utilisent une base isolée fraîche ; ne jamais pointer `TEST_DB_URL` sur la base personnelle de la VM.
+Les lieux existants sans changement sont actifs : V8 ne déduit aucune fermeture. V6 a créé Altstätten, Basel, Bern, Boudry, Chiasso, Wabern et Zürich ; elle n’est pas rejouée. Les lieux supprimés avec une ancienne version ne sont pas restaurés automatiquement. Récupérer des données supprimées exige une restauration ou une recréation explicite ; ne pas réexécuter V6, modifier des checksums ni forcer repair.
 
-## Lieux initiaux
+Sauvegarder avant mise à jour, conserver .env et les volumes, reconstruire API et frontend. Aucun nouveau paramètre .env ni scope. Le simulateur peut garder les droits existants. Les tests PostgreSQL utilisent une base jetable : ne jamais pointer TEST_DB_URL sur la base de la VM.
 
-La migration **V6** ajoute les lieux d’organisation suivants : **Altstätten, Basel, Bern, Boudry, Chiasso, Wabern et Zürich**. Elle s’applique après V5, y compris sur une installation ayant déjà testé cette PR. V5 n’est pas modifiée.
+L’ancienne V5 heard_person abandonnée n’a pas été déployée par l’utilisateur. Toute autre base l’ayant appliquée demande un diagnostic spécifique avant migration, sans suppression de volume.
 
-Pour chaque libellé déjà présent à l’identique, aucun nouveau lieu n’est ajouté et son identifiant, sa version et ses données sont conservés. Les libellés manquants sont ajoutés avec une version initiale zéro. Cette reprise ne crée pas de contrainte d’unicité et ne fusionne pas les doublons existants. Flyway exécute V6 une seule fois : les modifications ultérieures des libellés ne sont pas annulées au redémarrage.
+## Conséquences pour les futures auditions
 
-## Limites et suite
+Désactiver conserve l’identifiant, les données, les références et les périodes enregistrées. Cela ne déplace, n’annule ni ne supprime automatiquement aucune audition.
 
-Les lieux ne sont pas encore référencés par des auditions : leur intégration viendra dans la tranche de création d’une audition à organiser. Avant cette intégration, définir le cycle de vie et la politique pour un lieu devenu indisponible. La suppression physique est maintenant disponible. Avant de référencer ces lieux, la future migration des auditions devra établir une clé étrangère restrictive (sans suppression en cascade) et définir le cycle de vie pour un lieu indisponible.
+Il n’existe pas encore de réservation d’audition dans cette version. Les futurs contrôles devront évaluer le lieu à la **date de l’audition**, pas seulement aujourd’hui, et revérifier au backend lors de la confirmation. La politique de signalement et de traitement des auditions déjà planifiées dans une période devenue inactive devra être définie avant cette intégration. Une désactivation seule ne prouve pas qu’une audition future a été traitée.
 
-Sans localisation géographique, le système ne calcule ni distance ni proximité d’interprète. Ces informations et règles restent à cadrer. Le référentiel ne réserve aucune salle ni aucun créneau.
-
-
-## Suppression définitive
-
-La version lue est obligatoire et doit être un entier 64 bits supérieur ou égal à zéro. La suppression compare atomiquement UUID et version ; aucune ligne ne peut être supprimée sur la seule base d’un contrôle préalable. Une version périmée produit `409` : recharger le lieu et demander une nouvelle confirmation. Un lieu absent produit `404`, y compris après une suppression déjà réussie. Aucun JWT produit `401`, un droit insuffisant `403`.
-
-Une violation de clé étrangère (`23503`, ou `23001` pour une référence `RESTRICT`) empêche la suppression et produit un `409` générique, sans divulguer le SQL. Aucun lien d’audition n’existe encore en production : ce mécanisme est vérifié par une table de référence dans la base de test isolée, et ne remplace pas la création des futures contraintes relationnelles. Aucune suppression en cascade n’est introduite.
-
-Cette action est définitive, y compris pour les sept lieux initiaux. V6 étant exécutée une seule fois, un lieu supprimé ne réapparaît pas au redémarrage. Un retour arrière du code ne restaure pas une ligne : utiliser une sauvegarde pour une récupération. Ne pas contourner Flyway ni relancer manuellement V6 pour annuler une suppression.
-
-Références déterminantes pour PostgreSQL 18 : [codes d’erreur](https://www.postgresql.org/docs/18/errcodes-appendix.html) et [gestion des références dans PostgreSQL 18.6](https://github.com/postgres/postgres/blob/REL_18_6/src/backend/utils/adt/ri_triggers.c). `RESTRICT` peut produire `23001` ; les autres erreurs d’intégrité ne sont pas transformées en conflit de référence.
+Sources déterminantes PostgreSQL 18 : [dates](https://www.postgresql.org/docs/18/datatype-datetime.html) et [privilèges](https://www.postgresql.org/docs/18/ddl-priv.html). Les résultats réellement exécutés sont rapportés dans la PR et la CI.

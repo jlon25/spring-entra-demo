@@ -21,9 +21,9 @@ async function openVenues(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Lieux d’audition', exact: true })).toBeVisible();
 }
 
-function writeResponse(page: Page, method: 'POST' | 'PUT' | 'DELETE'): Promise<Response> {
+function writeResponse(page: Page, method: 'POST' | 'PUT'): Promise<Response> {
   return page.waitForResponse(response => response.request().method() === method
-    && /^\/api\/hearing-venues(?:\/[^/]+)?$/.test(new URL(response.url()).pathname));
+    && /^\/api\/hearing-venues(?:\/[^/]+(?:\/status)?)?$/.test(new URL(response.url()).pathname));
 }
 
 async function createVenue(page: Page, label: string): Promise<Response> {
@@ -44,8 +44,10 @@ test('creates and edits a label with a stable ID and persists it after reload', 
   const created = await createVenue(page, label);
   expect(Object.keys(created.request().postDataJSON()).sort()).toEqual(['label']);
   const initial = await created.json();
-  expect(Object.keys(initial).sort()).toEqual(['id', 'label', 'version']);
+  expect(Object.keys(initial).sort()).toEqual(['active', 'id', 'label', 'statusChanges', 'version']);
   expect(initial.version).toBe(0);
+  expect(initial.active).toBe(true);
+  expect(initial.statusChanges).toEqual([]);
   await page.getByRole('button', { name: 'Modifier ' + label, exact: true }).click();
   await expect(page.getByLabel('Libellé', { exact: true })).toHaveValue(label);
   await page.getByLabel('Libellé', { exact: true }).fill(label + '-updated');
@@ -117,13 +119,70 @@ test('preserves a stale draft and requires explicit reload before a successful r
   }
 });
 
+// Use the same Swiss calendar day as the backend. UTC arithmetic on an ISO
+// calendar date avoids shifting a date when the browser/runner timezone differs.
+function swissDate(daysFromToday = 0): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date());
+  const value = (type: string) => parts.find(part => part.type === type)!.value;
+  const date = new Date(Date.UTC(Number(value('year')), Number(value('month')) - 1,
+    Number(value('day')) + daysFromToday));
+  return date.toISOString().slice(0, 10);
+}
+
+function statusResponse(page: Page): Promise<Response> {
+  return page.waitForResponse(response => response.request().method() === 'PUT'
+    && /^\/api\/hearing-venues\/[^/]+\/status$/.test(new URL(response.url()).pathname));
+}
+
+async function venueAtDate(page: Page, id: string, onDate: string) {
+  // Credentials remain inside the page. Only the venue response is returned:
+  // no Bearer token is passed to a Node assertion, output, fixture or trace.
+  return page.evaluate(async ({ venueId, date }) => {
+    const stored = sessionStorage.getItem('auditions.auth.session.v1');
+    if (!stored) throw new Error('The real local login session is required.');
+    const session = JSON.parse(stored) as { token: string };
+    const response = await fetch('/api/hearing-venues/' + encodeURIComponent(venueId)
+      + '?onDate=' + encodeURIComponent(date), {
+        headers: { Authorization: 'Bearer ' + session.token }
+      });
+    const data = await response.json() as {
+      id: string; active: boolean; version: number;
+      statusChanges: { effectiveDate: string; active: boolean }[];
+    };
+    return { status: response.status, data };
+  }, { venueId: id, date: onDate });
+}
+
+async function setStatus(page: Page, label: string, active: boolean, date: string): Promise<Response> {
+  await page.getByRole('button', { name: (active ? 'Réactiver ' : 'Désactiver ') + label, exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Date d’effet', { exact: true }).fill(date);
+  const response = statusResponse(page);
+  await dialog.getByRole('button', {
+    name: active ? 'Confirmer la réactivation' : 'Confirmer la désactivation', exact: true
+  }).click();
+  const saved = await response;
+  expect(saved.status()).toBe(200);
+  await expect(dialog).toBeHidden();
+  return saved;
+}
+
 const copy = {
-  de: { heading: 'Anhörungsorte', create: 'Neuer Ort', label: 'Bezeichnung' },
-  it: { heading: 'Luoghi di audizione', create: 'Nuovo luogo', label: 'Denominazione' }
+  de: {
+    heading: 'Anhörungsorte', create: 'Neuer Ort', label: 'Bezeichnung',
+    date: 'Wirksamkeitsdatum', cancel: 'Abbrechen'
+  },
+  it: {
+    heading: 'Luoghi di audizione', create: 'Nuovo luogo', label: 'Denominazione',
+    date: 'Data di decorrenza', cancel: 'Annulla'
+  }
 } as const;
 
 for (const language of ['de', 'it'] as const) {
-  test('keeps real venue actions and modal keyboard access usable at 320px in ' + language, async ({ page }) => {
+  test('keeps three named venue actions and dated modal keyboard access usable at 320px in ' + language, async ({ page }) => {
     const label = 'Fictitious-venue-' + language + '-' + Date.now() + '-' + 'LongWord'.repeat(6);
     await login(page);
     await openVenues(page);
@@ -132,11 +191,17 @@ for (const language of ['de', 'it'] as const) {
     await page.locator('#language').selectOption(language);
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await expect(page.getByRole('heading', { name: copy[language].heading, exact: true })).toBeVisible();
-    const editName = language === 'de' ? label + ' bearbeiten' : 'Modifica ' + label;
-    const edit = page.getByRole('button', { name: editName, exact: true });
-    const removeName = language === 'de' ? label + ' löschen' : 'Elimina ' + label;
-    const remove = page.getByRole('button', { name: removeName, exact: true });
-    for (const control of [edit, remove, page.getByRole('button', { name: copy[language].create, exact: true })]) {
+    const edit = page.getByRole('button', {
+      name: language === 'de' ? label + ' bearbeiten' : 'Modifica ' + label, exact: true
+    });
+    const deactivate = page.getByRole('button', {
+      name: language === 'de' ? label + ' deaktivieren' : 'Disattiva ' + label, exact: true
+    });
+    const reactivate = page.getByRole('button', {
+      name: language === 'de' ? label + ' reaktivieren' : 'Riattiva ' + label, exact: true
+    });
+    const actions = [edit, deactivate, reactivate];
+    for (const control of [...actions, page.getByRole('button', { name: copy[language].create, exact: true })]) {
       await control.scrollIntoViewIfNeeded();
       const box = await control.boundingBox();
       if (!box) throw new Error('Venue touch action is not rendered');
@@ -146,22 +211,23 @@ for (const language of ['de', 'it'] as const) {
     expect(await page.evaluate(() =>
       document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1
     )).toBe(true);
-    for (const action of [edit, remove]) {
+    for (const action of actions) {
       await expect(action.locator('svg')).toHaveAttribute('aria-hidden', 'true');
       await expect(action.locator('svg')).toHaveAttribute('focusable', 'false');
     }
-    const editBox = await edit.boundingBox();
-    const removeBox = await remove.boundingBox();
-    if (!editBox || !removeBox) throw new Error('Venue row actions are not rendered');
-    const gap = Math.max(removeBox.x - editBox.x - editBox.width,
-      editBox.x - removeBox.x - removeBox.width,
-      removeBox.y - editBox.y - editBox.height,
-      editBox.y - removeBox.y - removeBox.height);
-    expect(gap).toBeGreaterThanOrEqual(7);
+    const boxes = await Promise.all(actions.map(action => action.boundingBox()));
+    for (let first = 0; first < boxes.length; first++) {
+      for (let second = first + 1; second < boxes.length; second++) {
+        const a = boxes[first];
+        const b = boxes[second];
+        if (!a || !b) throw new Error('Venue row action is not rendered');
+        expect(Math.max(b.x - a.x - a.width, a.x - b.x - b.width,
+          b.y - a.y - a.height, a.y - b.y - b.height)).toBeGreaterThanOrEqual(7);
+      }
+    }
     await edit.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel(copy[language].label, { exact: true })).toBeFocused();
     await expect(dialog.getByLabel(copy[language].label, { exact: true })).toHaveValue(label);
     const box = await dialog.boundingBox();
@@ -177,105 +243,152 @@ for (const language of ['de', 'it'] as const) {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(edit).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(remove).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(dialog).toBeVisible();
-    const cancelName = language === 'de' ? 'Abbrechen' : 'Annulla';
-    await expect(dialog.getByRole('button', { name: cancelName, exact: true })).toBeFocused();
-    for (const key of ['Shift+Tab', 'Tab', 'Tab']) {
-      await page.keyboard.press(key);
-      await expect.poll(() => dialog.evaluate(element => element.contains(document.activeElement))).toBe(true);
+    for (const action of [deactivate, reactivate]) {
+      await page.keyboard.press('Tab');
+      await expect(action).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole('button', { name: copy[language].cancel, exact: true })).toBeFocused();
+      await expect(dialog.getByLabel(copy[language].date, { exact: true })).toBeVisible();
+      for (const key of ['Shift+Tab', 'Tab', 'Tab', 'Tab']) {
+        await page.keyboard.press(key);
+        await expect.poll(() => dialog.evaluate(element => element.contains(document.activeElement))).toBe(true);
+      }
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(action).toBeFocused();
     }
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    await expect(remove).toBeFocused();
     await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
   });
 }
 
-test('requires confirmation, allows keyboard cancellation and deletes persistently', async ({ page }) => {
-  const label = 'Fictitious-venue-delete-' + Date.now();
+test('confirms a dated deactivation, preserves the venue and reactivates it through the inactive filter', async ({ page }) => {
+  const label = 'Fictitious-venue-status-today-' + Date.now();
+  let writes = 0;
   let deletes = 0;
   page.on('request', request => {
-    if (request.method() === 'DELETE'
-        && new URL(request.url()).pathname.startsWith('/api/hearing-venues/')) deletes++;
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'PUT' && /^\/api\/hearing-venues\/[^/]+\/status$/.test(path)) writes++;
+    if (request.method() === 'DELETE' && path.startsWith('/api/hearing-venues/')) deletes++;
   });
   await login(page);
   await openVenues(page);
-  const created = await createVenue(page, label);
-  const initial = await created.json();
-  const remove = page.getByRole('button', { name: 'Supprimer ' + label, exact: true });
-  await remove.focus();
+  const initial = await (await createVenue(page, label)).json();
+  const deactivate = page.getByRole('button', { name: 'Désactiver ' + label, exact: true });
+  await deactivate.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Annuler', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(remove).toBeFocused();
-  expect(deletes).toBe(0);
-  await remove.click();
+  await expect(deactivate).toBeFocused();
+  await deactivate.click();
   await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await expect(remove).toBeVisible();
+  expect(writes).toBe(0);
   expect(deletes).toBe(0);
-  await remove.click();
-  const response = writeResponse(page, 'DELETE');
-  await dialog.getByRole('button', { name: 'Supprimer définitivement', exact: true }).click();
-  const deleted = await response;
-  expect(deleted.status()).toBe(204);
-  const url = new URL(deleted.request().url());
-  expect(url.pathname).toBe('/api/hearing-venues/' + initial.id);
-  expect(url.searchParams.get('version')).toBe('0');
-  expect(deletes).toBe(1);
-  await expect(dialog).toBeHidden();
-  await expect(remove).toBeHidden();
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Lieux d’audition', exact: true })).toBeVisible();
+
+  const today = swissDate();
+  const disabled = await setStatus(page, label, false, today);
+  expect(disabled.request().postDataJSON()).toEqual({ active: false, effectiveDate: today, version: 0 });
+  expect((await disabled.json()).active).toBe(false);
   await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Inactifs', exact: true }).click();
+  await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
+  await page.reload();
+  // The filter may reset to active on reload; the stored venue is still present.
+  await page.getByRole('button', { name: 'Inactifs', exact: true }).click();
+  await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
+  const enabled = await setStatus(page, label, true, today);
+  expect(enabled.request().postDataJSON()).toEqual({ active: true, effectiveDate: today, version: 1 });
+  const current = await enabled.json();
+  expect(current.id).toBe(initial.id);
+  expect(current.active).toBe(true);
+  expect(current.statusChanges).toEqual([{ effectiveDate: today, active: true }]);
+  await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Actifs', exact: true }).click();
+  await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
+  expect(writes).toBe(2);
+  expect(deletes).toBe(0);
 });
 
-test('rejects stale deletion after another editor saves and requires reload and a new confirmation', async ({ page }) => {
-  const label = 'Fictitious-venue-stale-delete-' + Date.now();
+test('schedules a future inactive period and reactivation without changing current availability or losing either date', async ({ page }) => {
+  const label = 'Fictitious-venue-future-period-' + Date.now();
+  await login(page);
+  await openVenues(page);
+  const initial = await (await createVenue(page, label)).json();
+  const before = swissDate(13);
+  const starts = swissDate(14);
+  const ends = swissDate(15);
+  const disabled = await setStatus(page, label, false, starts);
+  expect((await disabled.json()).active).toBe(true);
+  await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
+  const enabled = await setStatus(page, label, true, ends);
+  expect(enabled.request().postDataJSON()).toEqual({ active: true, effectiveDate: ends, version: 1 });
+  expect((await enabled.json()).statusChanges).toEqual([
+    { effectiveDate: starts, active: false }, { effectiveDate: ends, active: true }
+  ]);
+  await page.reload();
+  await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Désactiver ' + label, exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('time[datetime="' + starts + '"]')).toBeVisible();
+  await expect(dialog.locator('time[datetime="' + ends + '"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  for (const [date, active] of [[before, true], [starts, false], [ends, true]] as const) {
+    const observed = await venueAtDate(page, initial.id, date);
+    expect(observed.status).toBe(200);
+    expect(observed.data.id).toBe(initial.id);
+    expect(observed.data.active).toBe(active);
+    expect(observed.data.statusChanges).toEqual([
+      { effectiveDate: starts, active: false }, { effectiveDate: ends, active: true }
+    ]);
+  }
+});
+
+test('refuses a stale dated status change and requires reload plus a fresh confirmation', async ({ page }) => {
+  const label = 'Fictitious-venue-stale-status-' + Date.now();
   await login(page);
   await openVenues(page);
   await createVenue(page, label);
+  const date = swissDate(20);
   const second = await page.context().newPage();
   try {
     await login(second);
     await openVenues(second);
-    await second.getByRole('button', { name: 'Supprimer ' + label, exact: true }).click();
-    await expect(second.getByRole('dialog')).toBeVisible();
+    await second.getByRole('button', { name: 'Désactiver ' + label, exact: true }).click();
+    await second.getByLabel('Date d’effet', { exact: true }).fill(date);
     await page.getByRole('button', { name: 'Modifier ' + label, exact: true }).click();
     await page.getByLabel('Libellé', { exact: true }).fill(label + '-updated');
     const update = writeResponse(page, 'PUT');
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     expect((await update).status()).toBe(200);
-    const stale = writeResponse(second, 'DELETE');
-    await second.getByRole('button', { name: 'Supprimer définitivement', exact: true }).click();
+
+    const stale = statusResponse(second);
+    await second.getByRole('button', { name: 'Confirmer la désactivation', exact: true }).click();
     const refused = await stale;
     expect(refused.status()).toBe(409);
-    expect(new URL(refused.request().url()).searchParams.get('version')).toBe('0');
-    await expect(second.getByRole('dialog')).toBeVisible();
-    await expect(second.getByRole('button', { name: 'Supprimer définitivement', exact: true })).toBeDisabled();
+    expect(refused.request().postDataJSON()).toEqual({ active: false, effectiveDate: date, version: 0 });
+    const dialog = second.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Date d’effet', { exact: true })).toHaveValue(date);
+    await expect(dialog.getByRole('button', { name: 'Confirmer la désactivation', exact: true })).toBeDisabled();
     const refresh = second.waitForResponse(response => response.request().method() === 'GET'
       && /^\/api\/hearing-venues\/[^/]+$/.test(new URL(response.url()).pathname));
     await second.getByRole('button', { name: 'Recharger la version serveur', exact: true }).click();
     expect((await refresh).status()).toBe(200);
-    const dialog = second.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator('#venue-delete-warning')).toContainText(label + '-updated');
+    await expect(dialog.locator('#venue-status-warning')).toContainText(label + '-updated');
+    await expect(dialog.getByLabel('Date d’effet', { exact: true })).toHaveValue(date);
     await expect(dialog.getByRole('button', { name: 'Annuler', exact: true })).toBeFocused();
-    await expect(dialog.getByRole('button', { name: 'Supprimer définitivement', exact: true })).toBeEnabled();
-    const retry = writeResponse(second, 'DELETE');
-    await second.getByRole('button', { name: 'Supprimer définitivement', exact: true }).click();
-    const deleted = await retry;
-    expect(deleted.status()).toBe(204);
-    expect(new URL(deleted.request().url()).searchParams.get('version')).toBe('1');
+    const retry = statusResponse(second);
+    await dialog.getByRole('button', { name: 'Confirmer la désactivation', exact: true }).click();
+    const saved = await retry;
+    expect(saved.status()).toBe(200);
+    expect(saved.request().postDataJSON()).toEqual({ active: false, effectiveDate: date, version: 1 });
     await second.reload();
-    await expect(second.getByRole('heading', { name: 'Lieux d’audition', exact: true })).toBeVisible();
-    await expect(second.getByRole('rowheader', { name: label + '-updated', exact: true })).toBeHidden();
+    await expect(second.getByRole('rowheader', { name: label + '-updated', exact: true })).toBeVisible();
   } finally {
     await second.close();
   }

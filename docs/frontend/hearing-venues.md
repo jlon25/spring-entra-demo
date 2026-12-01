@@ -12,7 +12,7 @@ Les libellés peuvent être identiques : les lieux restent distincts par leur id
 
 ## Parcours d’essai
 
-1. Se connecter puis ouvrir **Paramètres**, puis **Lieu d’audition**. Après V6, les lieux initiaux sont Altstätten, Basel, Bern, Boudry, Chiasso, Wabern et Zürich, sauf modification ultérieure de leurs libellés ou suppression.
+1. Se connecter puis ouvrir **Paramètres**, puis **Lieu d’audition**. Après V6, les lieux initiaux sont Altstätten, Basel, Bern, Boudry, Chiasso, Wabern et Zürich, sauf modification ultérieure de leurs libellés ou suppression effectuée avec une ancienne version.
 2. Créer un lieu avec un libellé fictif. Un libellé vide ou supérieur à la limite de 120 unités UTF-16 après normalisation est refusé.
 3. Modifier le libellé puis recharger la page : la valeur doit être conservée dans PostgreSQL.
 4. Ouvrir la même fiche dans deux onglets connectés. Enregistrer une modification dans l’un, puis tenter une autre dans l’ancien formulaire : le second enregistrement reçoit un conflit.
@@ -21,7 +21,7 @@ Les libellés peuvent être identiques : les lieux restent distincts par leur id
 
 Les formulaires sont des modales avec gestion du focus, annulation par Échap et fermeture bloquée pendant les opérations en cours. Sur mobile, l’action d’édition garde un nom accessible et une cible adaptée ; sur écran plus large, l’icône et le texte sont associés. Les erreurs réseau, de validation, de droits et de concurrence sont distinguées.
 
-La suppression définitive est disponible avec le droit d’écriture ; aucune désactivation n’est proposée. Utiliser des libellés explicitement fictifs pour les essais.
+La suppression n’est plus disponible. Désactivation et réactivation sont programmables, avec confirmation et contrôle de version. Utiliser des libellés explicitement fictifs pour les essais.
 
 ## Mise à jour de la VM
 
@@ -31,7 +31,7 @@ Sauvegarder la base, récupérer la branche de la PR, conserver `.env` et les vo
 docker compose -f compose.yaml -f compose.postgres.yaml -f compose.frontend.yaml up --build --wait --wait-timeout 240
 ```
 
-Flyway applique les migrations jusqu’à V7 au démarrage de l’API. V7 accorde le droit SQL DELETE sur les lieux ; V5 et V6 déjà appliquées restent inchangées. V6 ajoute les lieux initiaux manquants sans modifier les lignes portant déjà exactement ces libellés. Les redémarrages suivants ne réinitialisent pas les lieux. Le simulateur reconstruit émet les nouveaux droits ; se déconnecter puis se reconnecter. Un ancien JWT ne reçoit pas les nouveaux scopes automatiquement.
+Flyway applique V8 au démarrage de l’API : elle ajoute les changements d’état datés et révoque le droit SQL DELETE sur les lieux. Les migrations V1 à V7 déjà appliquées restent inchangées. V6 ajoute les lieux initiaux manquants sans modifier les lignes portant déjà exactement ces libellés. Les redémarrages suivants ne réinitialisent pas les lieux. Aucun nouveau scope n’est nécessaire pour le cycle de vie daté. Si la session possède déjà hearing-venues.read et hearing-venues.write, elle conserve ces droits jusqu’à son expiration.
 
 Un redémarrage du simulateur peut changer sa clé éphémère. Si l’API conserve l’ancienne clé en cache, la recréer puis se reconnecter :
 
@@ -39,26 +39,31 @@ Un redémarrage du simulateur peut changer sa clé éphémère. Si l’API conse
 docker compose -f compose.yaml -f compose.postgres.yaml -f compose.frontend.yaml up -d --force-recreate --wait --wait-timeout 240 api
 ```
 
-Les ports et le tunnel habituels sont conservés. Aucun nouveau paramètre `.env` n’est nécessaire. L’ancienne implémentation de personnes de la PR #32 n’ayant pas été déployée sur la VM, cette mise à jour peut partir de V4 ou d’une version V5/V6 des lieux déjà testée. Pour toute base ayant appliqué une autre V5, voir la [précaution de reprise](../api/hearing-venues.md#stockage-et-reprise) avant de poursuivre.
+Les ports et le tunnel habituels sont conservés. Aucun nouveau paramètre `.env` n’est nécessaire. L’ancienne implémentation de personnes de la PR #32 n’ayant pas été déployée sur la VM, cette mise à jour peut partir de V4 ou d’une version V5/V6/V7 des lieux déjà testée. Pour toute base ayant appliqué une autre V5, voir la [précaution de reprise](../api/hearing-venues.md#stockage-et-reprise) avant de poursuivre.
 
 ## Limites et preuves
 
 Les tests unitaires Angular simulent HTTP ; les parcours navigateur métier utilisent les vrais services locaux et PostgreSQL. Les résultats effectivement exécutés sont rapportés dans la PR/CI. Un fichier de test existant ne prouve pas sa réussite.
 
-La sélection d’un lieu dans une audition sera développée séparément. Il n’existe pas encore de contrôle de distance, de réservation ou de capacité. Les informations géographiques et le cycle de vie seront définis avant de promettre ces comportements.
+La sélection d’un lieu dans une audition sera développée séparément. Il n’existe pas encore de contrôle de distance, de réservation ou de capacité. Les informations géographiques, les réservations et les règles de confirmation d’auditions seront définies dans leurs tranches.
 
 
-## Supprimer un lieu
+## Désactiver ou réactiver à une date
 
-1. Sur un lieu fictif, sélectionner **Supprimer** : icône et texte sur ordinateur, icône avec nom accessible sur mobile.
-2. Vérifier le libellé dans la modale et le caractère définitif de l’action. Annuler ou appuyer sur Échap conserve le lieu ; le focus retourne au bouton.
-3. Confirmer explicitement. L’application transmet la version lue, bloque les doubles soumissions et retire la ligne après succès. Recharger la page pour vérifier la persistance de la suppression.
-4. Pour vérifier un conflit, ouvrir le lieu dans deux onglets. Modifier dans l’un puis confirmer une ancienne suppression dans l’autre : celle-ci doit être refusée. Recharger explicitement la version serveur puis confirmer à nouveau seulement après vérification.
+La liste affiche les **Actifs** par défaut, selon le jour courant en Suisse (Europe/Zurich). Le filtre **Inactifs** retrouve les lieux fermés aujourd’hui. Un lieu dont la désactivation est prévue dans le futur reste actif jusqu’à cette date.
 
-Un lieu déjà supprimé est signalé comme absent et la liste est actualisée. Une suppression refusée conserve la modale et n’est jamais relancée automatiquement. Un conflit peut signaler une modification concurrente ou une référence qui empêche la suppression ; recharger ne contourne pas une référence existante. La sécurité du backend reste obligatoire même si le bouton n’est pas visible pour un compte en lecture seule.
+1. Créer un lieu fictif puis sélectionner **Désactiver** (pause) ou **Réactiver** (lecture). Les deux actions restent disponibles pour programmer une fermeture puis une réouverture, même avant la fermeture.
+2. Choisir la date d’effet : aujourd’hui ou une date future. La date est inclusive ; aucun changement rétroactif n’est proposé.
+3. Vérifier les changements déjà enregistrés dans la modale. Confirmer ou annuler ; Échap annule et restitue le focus au bouton. Les doubles soumissions sont bloquées.
+4. Après une désactivation prenant effet aujourd’hui, retrouver le lieu dans Inactifs. Le réactiver aujourd’hui remplace l’état de cette journée et le fait revenir dans Actifs.
+5. Pour une fermeture future, programmer ensuite la réactivation à une date ultérieure. Les deux changements sont conservés et survivent au rechargement de la page et au redémarrage.
+6. Pour tester un conflit, ouvrir deux onglets ; modifier le libellé dans l’un, puis confirmer une ancienne programmation dans l’autre. Le second enregistrement est refusé. Recharger explicitement la fiche, vérifier la chronologie et confirmer à nouveau.
 
-Les sept lieux initiaux peuvent aussi être supprimés et ne sont pas recréés au redémarrage. La suppression ne se répare pas en revenant à une ancienne version de l’application : sauvegarder la base avant les essais. Aucun changement de `.env` ni nouveau scope n’est requis.
+**Une écriture remplace uniquement le changement à la même date. Les autres dates ne sont jamais annulées implicitement.** Pour neutraliser une fermeture future, programmer un état actif à sa date, puis vérifier les changements ultérieurs. Déplacer un changement exige de neutraliser l’ancienne date avant de programmer la nouvelle.
 
+L’UUID et les références sont conservés. Une fermeture ne supprime ni ne déplace automatiquement aucune audition. Les futurs contrôles de planification devront vérifier la disponibilité à la date de l’audition ; leur politique de traitement des rendez-vous déjà planifiés reste à définir.
+
+Les anciens lieux physiquement supprimés ne sont pas recréés automatiquement par V8. Il faut une restauration ou une recréation explicite si leur récupération est nécessaire. Aucun nouveau paramètre .env ni droit applicatif n’est requis.
 
 ## Navigation des paramètres
 

@@ -4,11 +4,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../auth.service';
 import { I18nService, LANGUAGE_STORAGE } from '../i18n/i18n.service';
-import { VenuesComponent } from './venues.component';
+import { VenuesComponent, venueToday } from './venues.component';
 import { HearingVenue } from './venues.service';
 
 const path = '/api/hearing-venues';
-const row: HearingVenue = { id: 'fictitious-venue', label: 'Lieu fictif', version: 2 };
+const listPath = path + '?active=true';
+const row: HearingVenue = { id: 'fictitious-venue', label: 'Lieu fictif', version: 2, active: true, statusChanges: [] };
 describe('Venues with simulated HTTP responses', () => {
   let http: HttpTestingController;
   const permissions = { hasScope: vi.fn(() => true) };
@@ -32,18 +33,18 @@ describe('Venues with simulated HTTP responses', () => {
   function component(): VenuesComponent {
     const fixture = TestBed.createComponent(VenuesComponent);
     fixture.detectChanges();
-    http.expectOne(path).flush([]);
+    http.expectOne(listPath).flush([]);
     return fixture.componentInstance;
   }
   it('shows loading, empty state, then a list with accessible edit action', async () => {
     const fixture = TestBed.createComponent(VenuesComponent);
     fixture.detectChanges();
     expect(fixture.componentInstance.loading()).toBe(true);
-    http.expectOne(path).flush([]);
+    http.expectOne(listPath).flush([]);
     await fixture.whenStable();
     expect(fixture.nativeElement.textContent).toContain('Aucun lieu d’audition.');
     fixture.componentInstance.load();
-    http.expectOne(path).flush([row]);
+    http.expectOne(listPath).flush([row]);
     await fixture.whenStable();
     const button = fixture.nativeElement.querySelector('[aria-label="Modifier Lieu fictif"]') as HTMLButtonElement;
     expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
@@ -52,13 +53,13 @@ describe('Venues with simulated HTTP responses', () => {
   it('distinguishes forbidden read and network failure and retries successfully', () => {
     const page = component();
     page.load();
-    http.expectOne(path).flush({}, { status: 403, statusText: 'Forbidden' });
+    http.expectOne(listPath).flush({}, { status: 403, statusText: 'Forbidden' });
     expect(page.loadError()).toContain('Vos droits');
     page.load();
-    http.expectOne(path).error(new ProgressEvent('error'));
+    http.expectOne(listPath).error(new ProgressEvent('error'));
     expect(page.loadError()).toContain('Service inaccessible');
     page.load();
-    http.expectOne(path).flush([row]);
+    http.expectOne(listPath).flush([row]);
     expect(page.loadError()).toBe('');
     expect(page.venues()).toEqual([row]);
   });
@@ -66,99 +67,137 @@ describe('Venues with simulated HTTP responses', () => {
     permissions.hasScope.mockReturnValue(false);
     const fixture = TestBed.createComponent(VenuesComponent);
     fixture.detectChanges();
-    http.expectOne(path).flush([row]);
+    http.expectOne(listPath).flush([row]);
     await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.row-actions')).toBeNull();
     fixture.componentInstance.create();
     fixture.componentInstance.edit(row);
-    fixture.componentInstance.requestDeletion(row);
-    fixture.componentInstance.confirmDeletion();
+    fixture.componentInstance.requestStatus(row, false);
+    fixture.componentInstance.confirmStatus();
     expect(fixture.componentInstance.editor()).toBeNull();
     http.expectNone(request => request.method !== 'GET');
   });
-  it('requires explicit confirmation, cancels without a request and preserves the snapshot version', () => {
+  it('requires confirmation, keeps the snapshot version and blocks duplicate changes while saving', () => {
     const page = component();
     const mutable = { ...row };
-    page.requestDeletion(mutable);
+    page.requestStatus(mutable, false);
     mutable.version = 99;
-    expect(page.deletion()?.version).toBe(2);
-    page.cancelDeletion();
-    http.expectNone(request => request.method === 'DELETE');
-    page.requestDeletion(row);
-    page.confirmDeletion();
-    page.confirmDeletion();
+    expect(page.statusEditor()?.venue.version).toBe(2);
+    page.cancelStatus();
+    http.expectNone(request => request.method === 'PUT');
+    page.requestStatus(row, false);
+    page.confirmStatus();
+    page.confirmStatus();
     const event = new Event('cancel', { cancelable: true });
-    page.cancelDeleteDialog(event);
+    page.cancelStatusDialog(event);
     expect(event.defaultPrevented).toBe(true);
-    expect(page.deletion()).not.toBeNull();
-    const request = http.expectOne(path + '/' + row.id + '?version=2');
-    expect(request.request.method).toBe('DELETE');
-    request.flush(null, { status: 204, statusText: 'No Content' });
-    expect(page.deletion()).toBeNull();
-    expect(page.status()).toContain('supprimé');
-    http.expectOne(path).flush([]);
+    expect(page.statusEditor()).not.toBeNull();
+    const request = http.expectOne(path + '/' + row.id + '/status');
+    expect(request.request.body).toEqual({ active: false, effectiveDate: venueToday(), version: 2 });
+    request.flush({ ...row, version: 3, active: false, statusChanges: [{ effectiveDate: venueToday(), active: false }] });
+    expect(page.statusEditor()).toBeNull();
+    http.expectOne(listPath).flush([]);
   });
-  it('blocks stale deletion until an explicit reload and a fresh confirmation', () => {
+  it('keeps a scheduled future change in the active view and reads the inactive filter independently', () => {
     const page = component();
-    page.requestDeletion(row);
-    page.confirmDeletion();
-    http.expectOne(path + '/' + row.id + '?version=2').flush({}, { status: 409, statusText: 'Conflict' });
-    expect(page.deletion()).toEqual(row);
-    expect(page.deleteError()).toContain('utilisé');
-    page.confirmDeletion();
-    http.expectNone(request => request.method === 'DELETE');
-    page.reloadDeletion();
-    page.cancelDeletion();
-    expect(page.deletion()).not.toBeNull();
-    http.expectOne(path + '/' + row.id).flush({ ...row, label: 'Actuel', version: 3 });
-    expect(page.deleteBlocked()).toBe(false);
-    expect(page.deletion()?.label).toBe('Actuel');
-    http.expectNone(request => request.method === 'DELETE');
-    page.confirmDeletion();
-    http.expectOne(path + '/' + row.id + '?version=3').flush(null, { status: 204, statusText: 'No Content' });
-    http.expectOne(path).flush([]);
+    page.requestStatus(row, false);
+    page.statusForm.setValue({ effectiveDate: '2099-06-15' });
+    page.confirmStatus();
+    http.expectOne(path + '/' + row.id + '/status').flush({
+      ...row, version: 3, statusChanges: [{ effectiveDate: '2099-06-15', active: false }]
+    });
+    http.expectOne(listPath).flush([row]);
+    expect(page.activeFilter()).toBe(true);
+    expect(page.venues()).toEqual([row]);
+    page.setFilter(false);
+    http.expectOne(path + '?active=false').flush([{ ...row, active: false }]);
+    expect(page.activeFilter()).toBe(false);
   });
-  it('refreshes the list when the venue is already gone rather than reporting deletion success', () => {
+  it('rejects missing, impossible and past dates before any write', () => {
     const page = component();
-    page.requestDeletion(row);
-    page.confirmDeletion();
-    http.expectOne(path + '/' + row.id + '?version=2').flush({}, { status: 404, statusText: 'Not Found' });
-    expect(page.deletion()).toBeNull();
+    page.requestStatus(row, false);
+    for (const effectiveDate of ['', '2099-02-30', '2000-01-01', 'not-a-date']) {
+      page.statusForm.setValue({ effectiveDate });
+      page.confirmStatus();
+      expect(page.statusForm.invalid).toBe(true);
+      expect(page.statusError()).toContain('date valide');
+    }
+    http.expectNone(request => request.method === 'PUT');
+  });
+  it('uses the Swiss calendar day even near a UTC date boundary', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2030-12-31T23:30:00Z'));
+      expect(venueToday()).toBe('2031-01-01');
+    } finally { vi.useRealTimers(); }
+  });
+  it('blocks stale changes until reload and requires another confirmation without losing the chosen date', () => {
+    const page = component();
+    page.requestStatus(row, false);
+    page.statusForm.setValue({ effectiveDate: '2099-06-15' });
+    page.confirmStatus();
+    http.expectOne(path + '/' + row.id + '/status').flush({}, { status: 409, statusText: 'Conflict' });
+    expect(page.statusBlocked()).toBe(true);
+    page.confirmStatus();
+    http.expectNone(request => request.method === 'PUT');
+    page.reloadStatus();
+    page.cancelStatus();
+    expect(page.statusEditor()).not.toBeNull();
+    http.expectOne(path + '/' + row.id).flush({ ...row, label: 'Actuel', version: 3,
+      statusChanges: [{ effectiveDate: '2099-07-01', active: true }] });
+    expect(page.statusForm.controls.effectiveDate.value).toBe('2099-06-15');
+    expect(page.statusBlocked()).toBe(false);
+    expect(page.statusEditor()?.venue.label).toBe('Actuel');
+    http.expectNone(request => request.method === 'PUT');
+    page.confirmStatus();
+    const request = http.expectOne(path + '/' + row.id + '/status');
+    expect(request.request.body.version).toBe(3);
+    request.flush({ ...row, version: 4 });
+    http.expectOne(listPath).flush([]);
+  });
+  it('refreshes after an absent venue and keeps refusal messages translated', () => {
+    const page = component();
+    page.requestStatus(row, true);
+    page.confirmStatus();
+    http.expectOne(path + '/' + row.id + '/status').flush({}, { status: 404, statusText: 'Not Found' });
+    expect(page.statusEditor()).toBeNull();
     expect(page.status()).toContain('n’existe plus');
-    http.expectOne(path).flush([]);
-  });
-  it('retains the blocked confirmation after reload failure and localizes refusal messages', () => {
-    const page = component();
-    page.requestDeletion(row);
-    page.confirmDeletion();
-    http.expectOne(path + '/' + row.id + '?version=2').flush({}, { status: 409, statusText: 'Conflict' });
-    page.reloadDeletion();
-    http.expectOne(path + '/' + row.id).error(new ProgressEvent('error'));
-    expect(page.deleteBlocked()).toBe(true);
-    expect(page.deleteError()).toContain('Service inaccessible');
-    page.cancelDeletion();
-    page.requestDeletion(row);
-    page.confirmDeletion();
-    http.expectOne(path + '/' + row.id + '?version=2').flush({}, { status: 403, statusText: 'Forbidden' });
-    expect(page.deletion()).not.toBeNull();
+    http.expectOne(listPath).flush([]);
+    page.requestStatus(row, true);
+    page.confirmStatus();
+    http.expectOne(path + '/' + row.id + '/status').flush({}, { status: 403, statusText: 'Forbidden' });
     TestBed.inject(I18nService).setLanguage('de');
-    expect(page.deleteError()).toContain('Berechtigungen');
+    expect(page.statusError()).toContain('Berechtigungen');
     TestBed.inject(I18nService).setLanguage('it');
-    expect(page.deleteError()).toContain('autorizzazioni');
+    expect(page.statusError()).toContain('autorizzazioni');
   });
-  it('renders a named destructive confirmation and decorative icon', async () => {
+  it('keeps a blocked confirmation when its explicit reload fails', () => {
+    const page = component();
+    page.requestStatus(row, false);
+    page.confirmStatus();
+    http.expectOne(path + '/' + row.id + '/status').flush({}, { status: 409, statusText: 'Conflict' });
+    page.reloadStatus();
+    http.expectOne(path + '/' + row.id).error(new ProgressEvent('error'));
+    expect(page.statusBlocked()).toBe(true);
+    expect(page.statusError()).toContain('Service inaccessible');
+  });
+  it('renders reversible actions and warns before replacing a change at the same date', async () => {
     const fixture = TestBed.createComponent(VenuesComponent);
     fixture.detectChanges();
-    http.expectOne(path).flush([row]);
+    const scheduled = { ...row, statusChanges: [{ effectiveDate: '2099-06-15', active: false }] };
+    http.expectOne(listPath).flush([scheduled]);
     await fixture.whenStable();
-    const button = fixture.nativeElement.querySelector('[aria-label="Supprimer Lieu fictif"]') as HTMLButtonElement;
+    expect(fixture.nativeElement.querySelector('[aria-label="Supprimer Lieu fictif"]')).toBeNull();
+    const button = fixture.nativeElement.querySelector('[aria-label="Réactiver Lieu fictif"]') as HTMLButtonElement;
     expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     button.click();
+    fixture.componentInstance.statusForm.setValue({ effectiveDate: '2099-06-15' });
     await fixture.whenStable();
     const dialog = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
-    expect(dialog.textContent).toContain('irréversible');
-    expect(dialog.textContent).toContain(row.label);
-    expect(dialog.getAttribute('aria-describedby')).toBe('venue-delete-warning');
+    expect(dialog.textContent).toContain('remplacera');
+    expect(dialog.textContent).toContain('autres changements');
+    expect(dialog.querySelector('time')?.getAttribute('datetime')).toBe('2099-06-15');
+    expect(dialog.getAttribute('aria-describedby')).toBe('venue-status-warning');
     http.expectNone(request => request.method === 'DELETE');
   });
   it('rejects blank and overlong normalized labels without a request', () => {
@@ -185,7 +224,7 @@ describe('Venues with simulated HTTP responses', () => {
     request.flush(row);
     expect(page.editor()).toBeNull();
     expect(page.status()).toContain(row.label);
-    http.expectOne(path).flush([row]);
+    http.expectOne(listPath).flush([row]);
   });
   it('updates with the version captured on opening the editor', () => {
     const page = component();
@@ -195,7 +234,7 @@ describe('Venues with simulated HTTP responses', () => {
     const request = http.expectOne(path + '/' + row.id);
     expect(request.request.body).toEqual({ label: 'Nouveau', version: 2 });
     request.flush({ ...row, label: 'Nouveau', version: 3 });
-    http.expectOne(path).flush([]);
+    http.expectOne(listPath).flush([]);
   });
   it('preserves the draft on conflict and blocks writes until explicit reload', () => {
     const page = component();
@@ -215,7 +254,7 @@ describe('Venues with simulated HTTP responses', () => {
     const request = http.expectOne(path + '/' + row.id);
     expect(request.request.body.version).toBe(3);
     request.flush({ ...row, version: 4 });
-    http.expectOne(path).flush([]);
+    http.expectOne(listPath).flush([]);
   });
   it('retains the conflict and draft if reloading fails with a missing venue', () => {
     const page = component();
