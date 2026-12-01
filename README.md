@@ -1,6 +1,6 @@
 # spring-entra-demo
 
-API Spring Boot pour un frontend séparé, authentifiée par Bearer JWT via OAuth2 Resource Server. Le frontend Angular séparé propose une connexion locale et un accueil de vérification API. Le profil optionnel `postgres` raccorde l’API à PostgreSQL et expose le référentiel des types d’audition. Microsoft Entra sera intégré ultérieurement.
+API Spring Boot pour un frontend séparé, authentifiée par Bearer JWT via OAuth2 Resource Server. Le frontend Angular séparé propose une connexion locale et un accueil de vérification API. Le profil optionnel `postgres` raccorde l’API à PostgreSQL et expose les référentiels des types et lieux d’audition. Microsoft Entra sera intégré ultérieurement.
 
 ## Prérequis et vérifications
 
@@ -241,9 +241,9 @@ Saisir le mot de passe du simulateur défini dans `.env`, pas celui de SSH. La r
 
 ## Application de planification des auditions — cadrage
 
-Le [modèle métier révisé](docs/domain/audition-planning.md) place l’audition au centre : référence personnelle externe, langues, minorité, demande d’auditoire, type et lieu sont portés par chaque audition, sans fiche autonome de personne. Il décrit aussi le contexte dossier, les intervenants, disponibilités, préférences et règles de confirmation. Il distingue les règles validées des décisions encore ouvertes et propose les premiers scénarios d’acceptation.
+Le [modèle métier révisé](docs/domain/audition-planning.md) place l’audition au centre : numéro de dossier externe alphanumérique (10 caractères maximum), langues, minorité, demande d’auditoire, type et lieu sont portés par chaque audition, sans fiche autonome de personne. Il décrit aussi le contexte dossier, les intervenants, disponibilités, préférences et règles de confirmation. Il distingue les règles validées des décisions encore ouvertes et propose les premiers scénarios d’acceptation.
 
-Le frontend Angular est en place sous la responsabilité du [spécialiste Angular](docs/agents/angular-developer.md). L’API des types et sa persistance sont implémentées. Le socle Angular permet la connexion ; l’écran permet maintenant la gestion des types ; les autres fonctions métier restent à développer.
+Le frontend Angular est en place sous la responsabilité du [spécialiste Angular](docs/agents/angular-developer.md). Les API des types et des lieux, leur persistance et leurs écrans Angular FR/DE/IT sont implémentés. Le socle permet la connexion et les référentiels sont accessibles dans Paramètres ; les auditions et les fonctions de planification restent à développer.
 
 Le [découpage de la première tranche](docs/domain/first-slice-hearing-types.md) précise les petites PR prévues pour les types d’audition, PostgreSQL et l’interface Angular, ainsi que les décisions métier encore à confirmer.
 
@@ -341,7 +341,7 @@ L’écran affiche les **Actifs** par défaut. Pour retrouver un type désactiv�
 
 La désactivation conserve le type et permettra de l’exclure des nouvelles auditions ; elle ne devra pas modifier les auditions existantes. La planification n’est pas encore implémentée. Reconstruire API et frontend pour appliquer V4 et l’interface, conserver le volume et le `.env`, et sauvegarder la base avant mise à jour. Une suppression reste distincte et définitive.
 
-## Prochaine tranche : lieux puis auditions
+## Prochaine tranche : auditions à organiser
 
 Le [cadrage révisé](docs/domain/next-slice-auditions.md) remplace la proposition de référentiel `heard_person` de la PR #32, non fusionnée. La tranche des lieux administrables est décrite ci-dessous ; la création d’auditions à organiser viendra ensuite, sans planification automatique immédiate.
 
@@ -365,3 +365,9 @@ La suppression d’un lieu d’organisation exige une confirmation et sa version
 
 
 Le menu central **Paramètres** regroupe **Types d’audition** et **Lieu d’audition**, avec traductions françaises, allemandes et italiennes. Les sous-menus suivent les droits de consultation ; les commandes de langue et de déconnexion restent à droite. Voir la [navigation des paramètres](docs/frontend/hearing-venues.md#navigation-des-paramètres).
+
+
+Après fusion des lieux (PR #33), la suite est découpée en trois petites PR : **contrat des auditions**, **backend PostgreSQL/JWT**, puis **interface Angular FR/DE/IT**. Le [contrat proposé](docs/api/hearings.md) distingue les attributs validés des choix techniques et métier encore ouverts. Le backend et le formulaire ne sont pas encore implémentés ; aucune reconstruction Docker ni modification de `.env` n’est nécessaire pour cette étape documentaire.
+
+
+Précisions du 1er décembre 2026 dans le [contrat proposé des auditions](docs/api/hearings.md) : le numéro personnel est le numéro de dossier d’un autre système, alphanumérique et limité à 10 caractères ; la langue de la personne proviendra d’un référentiel backend ajustable avec libellés FR/DE/IT. La liste initiale nettoyée est reçue ; 86 entrées sont préparées dans la PR #36. Une PR fonctionnelle distincte devra remplacer la suppression des lieux actuellement livrée par une désactivation datée et réversible ; cette correction documentaire ne modifie pas encore le comportement de l’application.
