@@ -2,12 +2,12 @@ import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyR
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { finalize, forkJoin } from 'rxjs';
 import { AuthService } from '../auth.service';
 import { I18nService, type LocalizedMessage } from '../i18n/i18n.service';
-import { CatalogueLanguage, LanguagesService } from './languages.service';
+import { CatalogueLanguage, CatalogueKind, LanguagesService } from './languages.service';
 
-type Editor = { mode: 'create' | 'edit' | 'view'; id: string | null; version: number | null };
+type Editor = { mode: 'create' | 'edit' | 'view' | 'association' | 'status'; id: string | null; version: number | null };
 const requiredLabel = (control: { value: unknown }) => typeof control.value === 'string'
   && control.value.trim().length > 0 && control.value.trim().length <= 160 ? null : { label: true };
 
@@ -30,6 +30,45 @@ export class LanguagesComponent implements OnInit {
   @ViewChild('listTitle') private title?: ElementRef<HTMLElement>;
   private trigger: HTMLElement | null = null;
   private requestId = 0;
+  readonly tabs: CatalogueKind[] = ['variants', 'bases', 'regions'];
+  readonly kind = signal<CatalogueKind>('variants');
+  readonly filter = signal('active');
+  readonly bases = signal<CatalogueLanguage[]>([]);
+  readonly regions = signal<CatalogueLanguage[]>([]);
+  readonly optionsLoading = signal(false);
+  readonly selected = signal<CatalogueLanguage | null>(null);
+  readonly associationForm = new FormGroup({
+    languageId: new FormControl('', { nonNullable: true }),
+    regionId: new FormControl('', { nonNullable: true })
+  });
+  readonly activeChoice = new FormControl(true, { nonNullable: true });
+  readonly visible = computed(() => this.languages().filter(item => this.kind() === 'regions' || this.filter() === 'all'
+    || this.isActive(item) === (this.filter() === 'active')));
+  isActive(item: CatalogueLanguage): boolean { return item.effectiveActive ?? item.active ?? true; }
+  labelFor(id: string | null | undefined, rows: CatalogueLanguage[]): string {
+    return rows.find(item => item.id === id)?.labels[this.i18n.lang()] ?? this.i18n.t('language.unassigned');
+  }
+  changeKind(kind: CatalogueKind): void {
+    if (this.editor() || this.loading()) return;
+    this.kind.set(kind); if (kind === 'variants') this.loadOptions(); this.filter.set('active'); this.clearFeedback(); this.load();
+  }
+  private loadOptions(): void {
+    this.optionsLoading.set(true);
+    forkJoin({ bases: this.api.list('bases'), regions: this.api.list('regions') })
+      .pipe(finalize(() => this.optionsLoading.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: data => { this.bases.set(data.bases); this.regions.set(data.regions); },
+        error: (failure: unknown) => { if (this.editor()) this.errorMessage.set(this.failure(failure)); else this.loadMessage.set(this.failure(failure)); }
+      });
+  }
+  settings(item: CatalogueLanguage, mode: 'association' | 'status', event?: Event): void {
+    if (!this.canOpen(true)) return;
+    this.capture(event); this.clearFeedback(); this.selected.set(item);
+    this.editor.set({ mode, id: item.id, version: item.version });
+    this.associationForm.reset({ languageId: item.languageId ?? '', regionId: item.regionId ?? '' });
+    this.activeChoice.setValue(!(item.active ?? true));
+    if (mode === 'association') this.loadOptions();
+    this.focusEditor();
+  }
   readonly languages = signal<CatalogueLanguage[]>([]);
   readonly loading = signal(false);
   readonly saving = signal(false);
@@ -44,7 +83,7 @@ export class LanguagesComponent implements OnInit {
   readonly notice = computed(() => this.i18n.message(this.noticeMessage()));
   readonly form = new FormGroup({
     code: new FormControl('', { nonNullable: true, validators: [control =>
-      typeof control.value === 'string' && /^[A-Z][A-Z0-9_-]{0,31}$/.test(control.value) ? null : { code: true }] }),
+      typeof control.value === 'string' && new RegExp(this.kind() === 'variants' ? '^[A-Z][A-Z0-9_-]{0,31}$' : '^[A-Z][A-Z0-9_-]{0,63}$').test(control.value) ? null : { code: true }] }),
     languageTag: new FormControl('', { nonNullable: true, validators: [control =>
       typeof control.value === 'string' && (!control.value.trim() || /^[a-z]{2,3}$/.test(control.value.trim()))
         ? null : { tag: true }] }),
@@ -59,13 +98,20 @@ export class LanguagesComponent implements OnInit {
       this.loadMessage.set({ key: 'language.forbidden' });
       return;
     }
+    if (this.kind() === 'variants' && !this.bases().length && !this.optionsLoading()) this.loadOptions();
     const requestId = ++this.requestId;
     this.loading.set(true);
     this.languages.set([]);
     this.loadMessage.set(null);
-    this.api.list().pipe(finalize(() => { if (requestId === this.requestId) this.loading.set(false); }),
+    this.api.list(this.kind()).pipe(finalize(() => { if (requestId === this.requestId) this.loading.set(false); }),
       takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: rows => { if (requestId === this.requestId) this.languages.set(rows); },
+      next: rows => {
+        if (requestId === this.requestId) {
+          this.languages.set(rows);
+          if (this.kind() === 'bases') this.bases.set(rows);
+          if (this.kind() === 'regions') this.regions.set(rows);
+        }
+      },
       error: (failure: unknown) => { if (requestId === this.requestId) this.loadMessage.set(this.failure(failure)); }
     });
   }
@@ -76,12 +122,15 @@ export class LanguagesComponent implements OnInit {
     this.editor.set({ mode: 'create', id: null, version: null });
     this.form.enable();
     this.form.reset({ code: '', languageTag: '', de: '', fr: '', it: '' });
+    this.associationForm.reset({ languageId: '', regionId: '' });
+    if (this.kind() === 'variants' && !this.bases().length && !this.optionsLoading()) this.loadOptions();
     this.focusEditor();
   }
   open(item: CatalogueLanguage, mode: 'edit' | 'view', event?: Event): void {
     if (!this.canOpen(mode === 'edit')) return;
     this.capture(event);
     this.clearFeedback();
+    this.selected.set(item);
     this.editor.set({ mode, id: item.id, version: item.version });
     this.form.enable();
     this.form.reset({ code: item.code, languageTag: item.languageTag ?? '', ...item.labels });
@@ -91,7 +140,7 @@ export class LanguagesComponent implements OnInit {
   }
   private canOpen(write: boolean): boolean {
     return this.auth.hasScope('languages.read') && (!write || this.auth.hasScope('languages.write'))
-      && !this.editor() && !this.saving() && !this.reloading();
+      && !this.editor() && !this.saving() && !this.reloading() && !this.optionsLoading();
   }
   cancel(): void {
     if (this.saving() || this.reloading()) return;
@@ -102,9 +151,10 @@ export class LanguagesComponent implements OnInit {
   save(): void {
     const editor = this.editor();
     if (!editor || editor.mode === 'view' || !this.auth.hasScope('languages.write')
-        || this.saving() || this.reloading() || this.conflict()) return;
+        || this.saving() || this.reloading() || this.conflict() || this.optionsLoading()) return;
     this.errorMessage.set(null);
-    if (this.form.invalid) {
+    if ((editor.mode === 'association' && !this.associationForm.controls.languageId.value)
+        || (editor.mode !== 'association' && editor.mode !== 'status' && this.form.invalid)) {
       this.form.markAllAsTouched();
       this.errorMessage.set({ key: 'language.invalid' });
       this.focusError();
@@ -114,10 +164,17 @@ export class LanguagesComponent implements OnInit {
     const input = { languageTag: raw.languageTag.trim() || null,
       labels: { de: raw.de, fr: raw.fr, it: raw.it } };
     this.saving.set(true);
-    const operation = editor.mode === 'create' ? this.api.create(raw.code, input)
-      : this.api.update(editor.id!, input, editor.version!);
+    const links = this.associationForm.getRawValue();
+    const operation = editor.mode === 'association'
+      ? this.api.associate(editor.id!, links.languageId, links.regionId || null, editor.version!)
+      : editor.mode === 'status' ? this.api.status(editor.id!, this.activeChoice.value, editor.version!, this.kind())
+      : editor.mode === 'create' ? (this.kind() === 'variants' ? this.api.create(raw.code, input, links.languageId || undefined, links.regionId || null)
+        : this.api.createReference(raw.code, input, this.kind()))
+      : this.kind() === 'variants' ? this.api.update(editor.id!, input, editor.version!)
+        : this.api.updateReference(editor.id!, input, editor.version!, this.kind());
     operation.pipe(finalize(() => this.saving.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
+        if (this.kind() === 'variants' && saved.languageId && !this.bases().some(base => base.id === saved.languageId)) this.loadOptions();
         this.closeEditor();
         this.noticeMessage.set({ key: 'language.saved', params: { code: saved.code } });
         this.load();
@@ -133,15 +190,18 @@ export class LanguagesComponent implements OnInit {
   }
   reloadVersion(): void {
     const editor = this.editor();
-    if (editor?.mode !== 'edit' || !editor.id || !this.conflict() || this.saving()
+    if (!editor || !['edit', 'association', 'status'].includes(editor.mode) || !editor.id || !this.conflict() || this.saving()
         || this.reloading() || !this.auth.hasScope('languages.read')) return;
     this.reloading.set(true);
-    this.api.get(editor.id).pipe(finalize(() => this.reloading.set(false)),
+    (this.kind() === 'variants' ? this.api.get(editor.id) : this.api.reference(editor.id, this.kind())).pipe(finalize(() => this.reloading.set(false)),
       takeUntilDestroyed(this.destroyRef)).subscribe({
       next: current => {
         this.editor.set({ ...editor, version: current.version });
         // Explicit reload discards the stale form so unchanged translations cannot
         // silently overwrite another editor's newer values on the next save.
+        this.selected.set(current);
+        this.associationForm.reset({ languageId: current.languageId ?? '', regionId: current.regionId ?? '' });
+        this.activeChoice.setValue(current.active ?? true);
         this.form.reset({ code: current.code, languageTag: current.languageTag ?? '', ...current.labels });
         this.form.controls.code.disable();
         this.conflict.set(false);
@@ -187,7 +247,8 @@ export class LanguagesComponent implements OnInit {
       if (dialog && !dialog.open) dialog.showModal();
       if (this.editor()?.mode === 'view') this.closeButton?.nativeElement.focus();
       else if (this.editor()?.mode === 'create') this.codeInput?.nativeElement.focus();
-      else this.deInput?.nativeElement.focus();
+      else if (this.deInput) this.deInput.nativeElement.focus();
+      else dialog?.querySelector<HTMLElement>('select, input, button')?.focus();
     }, { injector: this.injector });
   }
   private focusError(): void {

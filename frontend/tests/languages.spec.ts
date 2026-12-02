@@ -299,3 +299,100 @@ test('keeps catalogue data and named actions usable on mobile in all three langu
   await expect(dialog).toBeHidden();
   await expect(edit).toBeFocused();
 });
+
+test('manages bases, geographic regions and versioned variants with independent activation', async ({ page }) => {
+  await login(page);
+  await openLanguages(page);
+  const baseCode = uniqueCode('BASE');
+  const regionCode = uniqueCode('REGION');
+  const variantCode = uniqueCode('VARIANT');
+  const labels = { de: 'Fiktive geografische Zuordnung', fr: 'Association géographique fictive', it: 'Associazione geografica fittizia' };
+  async function createReference(tab: string, button: string, route: string, code: string) {
+    await page.getByRole('button', { name: tab, exact: true }).click();
+    await page.getByRole('button', { name: button, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Code', { exact: true }).fill(code);
+    await fillLabels(dialog, labels);
+    await expect(dialog.locator('#language-tag')).toHaveCount(0);
+    const response = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === route);
+    await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    const saved = await response;
+    expect(saved.status()).toBe(201);
+    await expect(languageRow(page, code)).toBeVisible();
+    return saved.json();
+  }
+  const base = await createReference('Langues de base', 'Nouvelle langue de base', '/api/language-bases', baseCode);
+  const region = await createReference('Régions géographiques', 'Nouvelle région géographique', '/api/geographic-regions', regionCode);
+  await page.getByRole('button', { name: editName('fr', regionCode), exact: true }).click();
+  await expect(page.getByRole('dialog').getByLabel('Code', { exact: true })).not.toBeEditable();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Variantes linguistiques', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouvelle langue', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Code', { exact: true }).fill(variantCode);
+  await fillLabels(dialog, labels);
+  await dialog.locator('#create-base').selectOption(base.id);
+  await dialog.locator('#create-region').selectOption(region.id);
+  const createdResponse = writeResponse(page, 'POST');
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  const created = await (await createdResponse).json();
+  expect(created.languageId).toBe(base.id);
+  expect(created.regionId).toBe(region.id);
+  expect(created.effectiveActive).toBe(true);
+
+  async function changeStatus(code: string, action: 'Activer' | 'Désactiver', route: string) {
+    await page.getByRole('button', { name: action + ' ' + code, exact: true }).click();
+    const response = page.waitForResponse(r => r.request().method() === 'PUT' && new URL(r.url()).pathname === route);
+    await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    const saved = await response;
+    expect(saved.status()).toBe(200);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    return saved.json();
+  }
+  await page.getByRole('button', { name: 'Langues de base', exact: true }).click();
+  await changeStatus(baseCode, 'Désactiver', '/api/language-bases/' + base.id + '/status');
+  await expect(languageRow(page, baseCode)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Variantes linguistiques', exact: true }).click();
+  await expect(languageRow(page, variantCode)).toHaveCount(0);
+  await page.locator('#language-filter').selectOption('inactive');
+  await expect(languageRow(page, variantCode)).toContainText('Inactif');
+  await changeStatus(variantCode, 'Désactiver', '/api/languages/' + created.id + '/status');
+  const reactivated = await changeStatus(variantCode, 'Activer', '/api/languages/' + created.id + '/status');
+  expect(reactivated.active).toBe(true);
+  expect(reactivated.effectiveActive).toBe(false);
+  await page.getByRole('button', { name: 'Associer ' + variantCode + ' à une langue de base et une région', exact: true }).click();
+  await expect(dialog.locator('#association-base option[value="' + base.id + '"]')).toBeDisabled();
+  await expect(dialog).toContainText('sa langue de base sont actives');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Langues de base', exact: true }).click();
+  await page.locator('#language-filter').selectOption('inactive');
+  await changeStatus(baseCode, 'Activer', '/api/language-bases/' + base.id + '/status');
+  await page.getByRole('button', { name: 'Variantes linguistiques', exact: true }).click();
+  await expect(languageRow(page, variantCode)).toBeVisible();
+  await page.getByRole('button', { name: 'Associer ' + variantCode + ' à une langue de base et une région', exact: true }).click();
+  await dialog.locator('#association-region').selectOption('');
+  const associated = page.waitForResponse(r => r.request().method() === 'PUT' && new URL(r.url()).pathname.endsWith('/association'));
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  const updated = await (await associated).json();
+  expect(updated.languageId).toBe(base.id);
+  expect(updated.regionId).toBeNull();
+
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const language of ['fr', 'de', 'it'] as const) {
+      await page.locator('#language').selectOption(language);
+      const row = languageRow(page, variantCode);
+      await expect(row).toContainText(labels[language]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+      for (const button of await row.getByRole('button').all()) {
+        const box = await button.boundingBox();
+        expect(box).not.toBeNull();
+        if (width <= 640) {
+          expect(box!.width).toBeGreaterThanOrEqual(44);
+          expect(box!.height).toBeGreaterThanOrEqual(44);
+        }
+      }
+    }
+  }
+});

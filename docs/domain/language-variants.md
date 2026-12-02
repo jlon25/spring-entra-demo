@@ -4,7 +4,7 @@
 
 Décision validée avec l’utilisateur le 2 décembre 2026 : une audition choisira une **variante linguistique**, association d’une langue de base et, facultativement, d’une région. Un interprète pourra déclarer plusieurs compétences vers ces mêmes variantes, chacune avec son propre niveau.
 
-Cette première tranche normalise le référentiel et prépare ses API. Les auditions, intervenants, niveaux de compétence et leur écran ne sont pas implémentés ici. La gestion Angular séparée des trois référentiels constitue la tranche suivante ; l’écran actuel reste utilisable.
+Cette première tranche normalise le référentiel et prépare ses API. Les auditions, intervenants, niveaux de compétence et leur écran ne sont pas implémentés ici. La PR frontend dépendante ajoute les trois vues de gestion dans Angular ; l’écran reste sur la route /langues.
 
 ## Responsabilités des données
 
