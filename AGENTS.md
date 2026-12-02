@@ -4,7 +4,7 @@
 
 Le dépôt fournit le socle d’une API Spring Boot avec Bearer JWT, Spring Security OAuth2 Resource Server et connexion locale simulée ; Microsoft Entra reste une intégration future. Le frontend séparé sera développé avec Angular. Le cadrage de la planification des auditions figure dans [le modèle métier](docs/domain/audition-planning.md) : distinguer ses règles validées, recommandations et décisions encore ouvertes. La conservation durable des dossiers, auditions et disponibilités est un besoin identifié pour l’application cible ; PostgreSQL est la cible privilégiée pour cette persistance. Sa version et son intégration nécessitent une tâche d’implémentation dédiée, sans installation, ORM ou couche repository spéculative.
 
-Constat historique de l’inspection du 13 octobre 2026 (ne décrit pas l’état actuel du dépôt) : la branche distante par défaut est `master`, avec `README.md` et `docs/github-access-test.md`. Aucun code, AGENTS.md antérieur, fichier Maven/Gradle, wrapper ou version Java/Spring déclarée. Java 21.0.12.1 est installé dans l’environnement, sans constituer un choix de version pour le projet. Maven et Gradle ne sont pas présents dans le PATH. Le checkout local initial est sur `work`, sans commit ni modification ; sa référence distante est ancienne. Le connecteur GitHub permet de lire l’état distant actuel ; `git fetch origin` a échoué à joindre le proxy. Refaire cette inspection à chaque nouvelle tâche : ce constat n’est pas une convention définitive.
+Inspecter l’état réel du dépôt à chaque nouvelle tâche ; les versions et capacités d’une ancienne session ne constituent pas des conventions.
 
 ## Règles communes
 
@@ -23,6 +23,7 @@ Constat historique de l’inspection du 13 octobre 2026 (ne décrit pas l’éta
 
 | Rôle | Fiche à transmettre | Périmètre habituel, à préciser pour chaque tâche |
 | --- | --- | --- |
+| Gestionnaire de l’efficience IA | [ai-efficiency-manager](docs/agents/ai-efficiency-manager.md) | dimensionnement de l’effort, contexte, délégation et validation proportionnée |
 | Architecte | [architect](docs/agents/architect.md) | contrats HTTP, structure et décisions courtes |
 | Développement Spring | [spring-developer](docs/agents/spring-developer.md) | code applicatif et configuration autorisés |
 | Frontend Angular | [angular-developer](docs/agents/angular-developer.md) | responsabilité technique de toute l’implémentation frontend Angular |
@@ -32,7 +33,7 @@ Constat historique de l’inspection du 13 octobre 2026 (ne décrit pas l’éta
 | Infrastructure | [infrastructure](docs/agents/infrastructure.md) | conteneurs, Compose, exploitation Ubuntu et réseau Hyper-V |
 | Bases de données / PostgreSQL | [database-specialist](docs/agents/database-specialist.md) | modèle relationnel, intégrité, migrations, transactions et reprise des données |
 
-Une fiche ne crée pas un agent et n’est pas un périmètre d’écriture implicite.
+Une fiche ne crée pas un agent et n’est pas un périmètre d’écriture implicite. L’agent principal peut appliquer directement une ou plusieurs fiches : un rôle pertinent ne nécessite pas automatiquement un sous-agent distinct. Il identifie les fiches appliquées sans prétendre avoir délégué.
 
 Le spécialiste bases de données est le référent de la persistance PostgreSQL : modèle, contraintes, migrations, concurrence, requêtes et sauvegarde/restauration. Il coordonne les choix transactionnels et l’accès aux données avec Spring, les invariants et contrats avec l’architecte, les scénarios avec Tests, les volumes/droits d’exploitation avec Infrastructure et les vérifications automatiques avec GitHub/CI. Les fichiers partagés sont attribués explicitement et modifiés successivement ; ses propres contributions restent soumises à revue indépendante.
 
@@ -46,33 +47,27 @@ L’infrastructure prépare les images, la configuration d’exécution et les p
 2. Pour chaque sous-agent, transmettre explicitement le chemin et le contenu de la fiche pertinente (ou lui imposer sa lecture), les règles communes, entrées, résultat attendu et liste exacte des fichiers modifiables. Désigner aussi les fichiers interdits, notamment ceux appartenant à un autre agent.
 3. Déléguer en parallèle uniquement des travaux indépendants. Sur un workspace partagé, attribuer des fichiers disjoints ; si deux tâches touchent le même fichier, les séquencer et transférer sa propriété après réception du premier résultat. Utiliser des worktrees séparés si nécessaire, sans écraser le travail existant.
 4. Attendre les résultats nécessaires avant intégration. Vérifier les hypothèses, écarts et changements hors périmètre. L’agent principal porte la cohérence globale et l’intégration.
-5. Faire relire les changements par un agent différent de leur auteur, avec périmètre et fiche de rôle explicites. Un auteur peut revoir les fichiers d’un autre agent, pas valider seul les siens. Intégrer les corrections puis refaire les vérifications touchées.
+5. Pour le code non trivial ou à risque, faire une seule revue indépendante par un agent différent de l’auteur, avec périmètre et fiche de rôle explicites. Les petites modifications documentaires ou sans effet comportemental n’imposent pas une délégation de revue ; vérifier leur diff et leur cohérence. Un auteur ne présente jamais son propre contrôle comme indépendant. Intégrer les corrections puis refaire les seules vérifications touchées et les checks obligatoires.
 6. Préparer la PR : problème, comportement ou documentation obtenue, fichiers modifiés, vérifications réelles et limites. Aucune fusion ou livraison automatique.
 
 Message de délégation : `Rôle et fiche ; objectif ; faits et hypothèses ; entrées ; fichiers autorisés/interdits ; dépendances ; livrables ; critères de fin ; commandes permises ; format de compte rendu`.
 
-## Capacités de cette session et agents personnalisés
+## Efficience : règle commune d’exécution
 
-La session de préparation expose réellement `collaboration.spawn_agent`, `send_message`, `followup_task` et `wait_agent`, avec workspace partagé. Utiliser ces outils avec une fiche transmise explicitement. Leur disponibilité n’est pas garantie dans une session ultérieure : la revérifier.
+Appliquer la [fiche de gestion de l’efficience IA](docs/agents/ai-efficiency-manager.md) dès le cadrage, normalement au sein de l’agent principal. Ne pas lancer un gestionnaire séparé pour chaque tâche.
 
-Le CLI installé est `codex-cli 0.159.2` : `codex agents --help` décrit un navigateur de sessions ; `codex features list` indique `multi_agent=true` et `multi_agent_v2=false`. Ces constats ne prouvent pas le chargement de nos rôles personnalisés. Les outils de collaboration de cette session n’exposent pas de sélection d’un rôle natif nommé ni de commande de reconnaissance de configuration.
+- Privilégier un seul exécutant pour une tâche localisée ; les fiches ne sont pas une liste d’agents à activer systématiquement.
+- Avant toute délégation, justifier un livrable indépendant et limiter le contexte transmis. Par défaut : au plus un spécialiste exécutant et un relecteur ; dépasser ce point de départ seulement pour des périmètres disjoints utiles. Pas de délégation récursive sans décision du coordinateur.
+- Privilégier les tests, le build et les logs ciblés comme preuves. Une analyse IA supplémentaire doit répondre à un risque ou un échec concret, sans remplacer les tests nécessaires ni les checks du dépôt.
+- Réutiliser les constats à révision inchangée, grouper les lectures, ne pas répéter les rapports et espacer les sondages CI. Conserver une communication utile conforme aux instructions de la plateforme.
+- Arrêter lorsque les critères sont atteints : pas de revue de revue ni de nouvelle exécution identique sans justification. Rapporter honnêtement les limites des preuves.
+- La fiche n’accède pas aux quotas de la plateforme, ne choisit pas automatiquement un modèle et ne promet aucune économie exacte de tokens.
 
-La [documentation officielle des sous-agents](https://learn.chatgpt.com/docs/agent-configuration/subagents), consultée le 13 octobre 2026, décrit des fichiers TOML sous `.codex/agents/`, avec `name`, `description` et `developer_instructions`. Proposition pour un runtime compatible, à confirmer contre sa version :
+## Capacités et agents personnalisés
 
-```toml
-# .codex/agents/architect.toml — exemple proposé, non installé
-name = "architect"
-description = "Structure, contrats HTTP et décisions d’architecture courtes"
-developer_instructions = """
-Lire AGENTS.md et docs/agents/architect.md avant toute action.
-Respecter le périmètre de fichiers confié par l’agent principal.
-Ne pas fusionner ni déployer. Rapporter les preuves et limites.
-"""
-```
+Vérifier les outils réellement disponibles. Les fiches de rôle ne sont pas des agents natifs installés ; ne créer de configuration native qu’avec un format documenté et une reconnaissance vérifiée. Ne pas réutiliser comme preuves les versions CLI ou constats de sessions anciennes.
 
-Décliner le même format pour les autres fiches seulement après vérification du chargement par le runtime cible. Aucune configuration native n’est ajoutée ou annoncée reconnue ici : la compatibilité de ce format avec le CLI installé et son chargement effectif n’ont pas été vérifiés. Les huit fiches restent des fiches utilisées par délégation explicite, qui fonctionne dans cette session. Une validation syntaxique TOML seule ne prouverait ni reconnaissance ni exécution d’un agent.
-
-Si la délégation est absente, appliquer les fiches successivement et annoncer l’exécution par un seul agent ; indiquer que la revue indépendante reste impossible, sans l’inventer.
+Lorsque la délégation est disponible et justifiée, transmettre explicitement la fiche et le périmètre. Sinon, appliquer les fiches successivement dans l’agent principal et signaler l’impossibilité d’une revue indépendante lorsqu’elle est requise. Ne jamais présenter une fiche rédigée ou une auto-revue comme l’exécution d’un sous-agent.
 
 ## Format commun du compte rendu
 
