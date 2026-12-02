@@ -93,7 +93,7 @@ class LanguageApiIT {
     @Test
     void seedCatalogueMatchesAllSuppliedTranslationsAndSurvivesMigrations() throws Exception {
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("10");
         List<?> expected;
         try (var resource = LanguageApiIT.class.getResourceAsStream("/languages-seed.json")) {
             assertThat(resource).isNotNull();
@@ -104,7 +104,7 @@ class LanguageApiIT {
         try (Connection connection = appConnection(); var statement = connection.createStatement();
                 var rows = statement.executeQuery("""
                         SELECT source_id, code, language_tag, label_de, label_fr, label_it
-                        FROM auditions.language_ref WHERE source_id IS NOT NULL ORDER BY code
+                        FROM auditions.language_variant WHERE source_id IS NOT NULL ORDER BY code
                         """)) {
             while (rows.next()) {
                 Map<String, Object> item = new LinkedHashMap<>();
@@ -144,7 +144,7 @@ class LanguageApiIT {
         Map<?, ?> created = object(response);
         String id = created.get("id").toString();
         assertThat(UUID.fromString(id)).isNotNull();
-        assertThat(created.size()).isEqualTo(5);
+        assertThat(created.size()).isEqualTo(9);
         assertThat(created.get("code")).isEqualTo(code);
         assertThat(created.get("languageTag")).isEqualTo("fr");
         assertThat(created.get("labels")).isEqualTo(labels());
@@ -170,7 +170,7 @@ class LanguageApiIT {
         assertThat(codes).isSorted();
         assertThat(codes).contains(code);
         try (Connection connection = appConnection(); var statement = connection.prepareStatement(
-                "SELECT code, label_fr, version FROM auditions.language_ref WHERE id = ?")) {
+                "SELECT code, label_fr, version FROM auditions.language_variant WHERE id = ?")) {
             statement.setObject(1, UUID.fromString(id));
             try (var rows = statement.executeQuery()) {
                 assertThat(rows.next()).isTrue();
@@ -287,17 +287,17 @@ class LanguageApiIT {
     void runtimePrivilegesAreRestrictedAndConstraintsRejectInvalidRows() throws Exception {
         try (Connection connection = appConnection(); var statement = connection.createStatement();
                 var rows = statement.executeQuery("""
-                        SELECT has_table_privilege(current_user, 'auditions.language_ref', 'SELECT'),
-                               has_table_privilege(current_user, 'auditions.language_ref', 'INSERT'),
-                               has_table_privilege(current_user, 'auditions.language_ref', 'UPDATE'),
-                               has_table_privilege(current_user, 'auditions.language_ref', 'DELETE')
+                        SELECT has_table_privilege(current_user, 'auditions.language_variant', 'SELECT'),
+                               has_table_privilege(current_user, 'auditions.language_variant', 'INSERT'),
+                               has_table_privilege(current_user, 'auditions.language_variant', 'UPDATE'),
+                               has_table_privilege(current_user, 'auditions.language_variant', 'DELETE')
                         """)) {
             assertThat(rows.next()).isTrue();
             for (int index = 1; index <= 3; index++) assertThat(rows.getBoolean(index)).isTrue();
             assertThat(rows.getBoolean(4)).isFalse();
         }
         try (Connection connection = appConnection(); var statement = connection.prepareStatement(
-                "DELETE FROM auditions.language_ref WHERE id = ?")) {
+                "DELETE FROM auditions.language_variant WHERE id = ?")) {
             statement.setObject(1, UUID.fromString(create().get("id").toString()));
             assertThatThrownBy(statement::executeUpdate).isInstanceOfSatisfying(SQLException.class,
                     error -> assertThat(error.getSQLState()).isEqualTo("42501"));
@@ -305,13 +305,119 @@ class LanguageApiIT {
         try (Connection connection = migratorConnection()) {
             for (String invalidCode : List.of("", "lowercase", "A B")) {
                 try (var statement = connection.prepareStatement("""
-                        INSERT INTO auditions.language_ref (id, code, label_de, label_fr, label_it)
+                        INSERT INTO auditions.language_variant (id, code, label_de, label_fr, label_it)
                         VALUES (?, ?, 'Fictitious', 'Fictitious', 'Fictitious')
                         """)) {
                     statement.setObject(1, UUID.randomUUID()); statement.setString(2, invalidCode);
                     assertThatThrownBy(statement::executeUpdate).isInstanceOf(SQLException.class);
                 }
             }
+        }
+    }
+
+    @Test
+    void normalizedReferencesPreserveCustomRowsAndGeographicMeaning() throws Exception {
+        try (Connection connection = appConnection(); var statement = connection.createStatement();
+                var rows = statement.executeQuery("""
+                    SELECT v.id, v.code, v.version, b.code AS base_code, v.region_id
+                    FROM auditions.language_variant v JOIN auditions.language_base b ON b.id = v.language_id
+                    WHERE v.code IN ('CUSTOM_ONE', 'CUSTOM_TWO') ORDER BY v.code
+                    """)) {
+            assertThat(rows.next()).isTrue();
+            assertThat(rows.getString("base_code")).isEqualTo("Cffffffffffffffffffff000000000001");
+            assertThat(rows.getLong("version")).isEqualTo(7);
+            assertThat(rows.getObject("region_id")).isNull();
+            assertThat(rows.next()).isTrue();
+            assertThat(rows.getString("base_code")).isEqualTo("Cffffffffffffffffffff000000000002");
+            assertThat(rows.getLong("version")).isEqualTo(9);
+            assertThat(rows.getObject("region_id")).isNull();
+            assertThat(rows.next()).isFalse();
+        }
+        Map<?, ?> standard = object(request("GET", PATH + "/a504f486-889e-4c3f-95d0-000000000075", null, token(READ)));
+        assertThat(standard.get("regionId")).isNull();
+        Map<?, ?> amdo = object(request("GET", PATH + "/a504f486-889e-4c3f-95d0-000000000073", null, token(READ)));
+        assertThat(amdo.get("languageId")).isEqualTo(standard.get("languageId"));
+        assertThat(amdo.get("id")).isNotEqualTo(standard.get("id"));
+    }
+
+    @Test
+    void parentAndVariantActivationAreIndependentAndVersioned() throws Exception {
+        Map<?, ?> variant = create();
+        String path = PATH + "/" + variant.get("id");
+        String parent = "/api/language-bases/" + variant.get("languageId");
+        assertThat(request("PUT", parent + "/status", Map.of("active", false, "version", 0), token(WRITE)).statusCode()).isEqualTo(200);
+        Map<?, ?> effective = object(request("GET", path, null, token(READ)));
+        assertThat(effective.get("active")).isEqualTo(true);
+        assertThat(effective.get("effectiveActive")).isEqualTo(false);
+        assertThat(request("PUT", path + "/status", Map.of("active", false, "version", 0), token(WRITE)).statusCode()).isEqualTo(200);
+        assertThat(request("PUT", path + "/status", Map.of("active", true, "version", 0), token(WRITE)).statusCode()).isEqualTo(409);
+        var draft = new LinkedHashMap<String, Object>(createBody(uniqueCode(), null));
+        draft.put("languageId", variant.get("languageId"));
+        assertThat(request("POST", PATH, draft, token(WRITE)).statusCode()).isEqualTo(409);
+        assertThat(request("PUT", parent + "/status", Map.of("active", true, "version", 1), token(WRITE)).statusCode()).isEqualTo(200);
+        effective = object(request("GET", path, null, token(READ)));
+        assertThat(effective.get("active")).isEqualTo(false);
+        assertThat(effective.get("effectiveActive")).isEqualTo(false);
+        assertThat(request("PUT", path + "/status", Map.of("active", true, "version", 1), token(WRITE)).statusCode()).isEqualTo(200);
+        assertThat(object(request("GET", path, null, token(READ))).get("effectiveActive")).isEqualTo(true);
+        List<?> inactive = JSON.readValue(request("GET", PATH + "?active=false", null, token(READ)).body(), List.class);
+        assertThat(inactive.stream().map(Map.class::cast).allMatch(row -> Boolean.FALSE.equals(row.get("effectiveActive")))).isTrue();
+    }
+
+    @Test
+    void newReferencesRequireLanguageScopesAndValidateLinksAndCas() throws Exception {
+        for (String route : List.of("/api/language-bases", "/api/geographic-regions")) {
+            assertThat(request("GET", route, null, null).statusCode()).isEqualTo(401);
+            assertThat(request("GET", route, null, token(WRITE)).statusCode()).isEqualTo(403);
+            assertThat(request("GET", route, null, token(READ)).statusCode()).isEqualTo(200);
+            Map<String, Object> body = Map.of("code", uniqueCode(), "labels", labels());
+            assertThat(request("POST", route, body, token(READ)).statusCode()).isEqualTo(403);
+            var created = request("POST", route, body, token(WRITE));
+            assertThat(created.statusCode()).isEqualTo(201);
+            String idPath = route + "/" + object(created).get("id");
+            assertThat(request("PUT", idPath, Map.of("labels", labels(), "version", 0), token(WRITE)).statusCode()).isEqualTo(200);
+            assertThat(request("PUT", idPath, Map.of("labels", labels(), "version", 0), token(WRITE)).statusCode()).isEqualTo(409);
+            assertThat(request("DELETE", idPath, null, token(BOTH)).statusCode()).isEqualTo(403);
+        }
+        Map<?, ?> variant = create();
+        String path = PATH + "/" + variant.get("id");
+        var association = new LinkedHashMap<String, Object>();
+        association.put("languageId", variant.get("languageId")); association.put("version", 0);
+        association.put("regionId", UUID.randomUUID().toString());
+        assertThat(request("PUT", path + "/association", association, token(WRITE)).statusCode()).isEqualTo(400);
+        assertThat(number(object(request("GET", path, null, token(READ))), "version")).isZero();
+        association.put("regionId", null);
+        assertThat(request("PUT", path + "/association", association, token(WRITE)).statusCode()).isEqualTo(200);
+        assertThat(request("PUT", path + "/association", association, token(WRITE)).statusCode()).isEqualTo(409);
+        assertThat(request("PUT", path + "/status", Map.of("active", true), token(WRITE)).statusCode()).isEqualTo(400);
+        assertThat(request("PUT", path + "/status", Map.of("active", true, "version", 1), token(READ)).statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void failedLegacyCreationRollsBackItsBaseAndForeignKeysProtectReferences() throws Exception {
+        long before;
+        try (Connection connection = appConnection(); var statement = connection.createStatement();
+                var rows = statement.executeQuery("SELECT count(*) FROM auditions.language_base")) {
+            rows.next(); before = rows.getLong(1);
+        }
+        var draft = new LinkedHashMap<String, Object>(createBody(uniqueCode(), null));
+        draft.put("regionId", UUID.randomUUID().toString());
+        assertThat(request("POST", PATH, draft, token(WRITE)).statusCode()).isEqualTo(400);
+        try (Connection connection = appConnection(); var statement = connection.createStatement();
+                var rows = statement.executeQuery("SELECT count(*) FROM auditions.language_base")) {
+            rows.next(); assertThat(rows.getLong(1)).isEqualTo(before);
+        }
+        Map<?, ?> variant = create();
+        draft.remove("regionId"); draft.put("languageId", variant.get("languageId"));
+        draft.put("code", uniqueCode());
+        assertThat(request("POST", PATH, draft, token(WRITE)).statusCode()).isEqualTo(201);
+        draft.put("code", uniqueCode());
+        assertThat(request("POST", PATH, draft, token(WRITE)).statusCode()).isEqualTo(201);
+        try (Connection connection = migratorConnection(); var statement = connection.prepareStatement(
+                "DELETE FROM auditions.language_base WHERE id = ?")) {
+            statement.setObject(1, UUID.fromString(variant.get("languageId").toString()));
+            assertThatThrownBy(statement::executeUpdate).isInstanceOfSatisfying(SQLException.class,
+                    error -> assertThat(error.getSQLState()).isEqualTo("23503"));
         }
     }
 
@@ -399,7 +505,7 @@ class LanguageApiIT {
 
     private static long count() throws SQLException {
         try (Connection connection = appConnection(); var statement = connection.createStatement();
-                var rows = statement.executeQuery("SELECT count(*) FROM auditions.language_ref")) {
+                var rows = statement.executeQuery("SELECT count(*) FROM auditions.language_variant")) {
             rows.next();
             return rows.getLong(1);
         }
@@ -451,3 +557,4 @@ class LanguageApiIT {
         }
     }
 }
+

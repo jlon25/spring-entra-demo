@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
-@RestControllerAdvice(assignableTypes = LanguageController.class)
+@RestControllerAdvice(assignableTypes = {LanguageController.class, LanguageBaseController.class, GeographicRegionController.class})
 @Profile("postgres")
 public class LanguageErrors {
 
@@ -45,6 +45,9 @@ public class LanguageErrors {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail duplicateCode(DataIntegrityViolationException exception) {
         for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sql && "23503".equals(sql.getSQLState())) {
+                return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "A linked reference does not exist.");
+            }
             if (cause instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
                 return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                         "A language with this code already exists.");
@@ -56,3 +59,4 @@ public class LanguageErrors {
     public record FieldError(String field, String message) {
     }
 }
+
