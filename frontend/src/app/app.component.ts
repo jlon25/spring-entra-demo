@@ -34,6 +34,9 @@ import { I18nService } from './i18n/i18n.service';
                   @if (auth.hasScope('hearing-venues.read')) {
                     <li><a routerLink="/lieux-audition" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeAdministration()">{{ i18n.t('app.venues') }}</a></li>
                   }
+                  @if (auth.hasScope('languages.read')) {
+                    <li><a routerLink="/langues" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeAdministration()">{{ i18n.t('app.languages') }}</a></li>
+                  }
                 </ul>
               </div>
             }
@@ -70,7 +73,7 @@ export class AppComponent {
 
   hasAdministration(): boolean {
     return this.auth.authenticated()
-      && (this.auth.hasScope('hearing-types.read') || this.auth.hasScope('hearing-venues.read'));
+      && (this.auth.hasScope('hearing-types.read') || this.auth.hasScope('hearing-venues.read') || this.auth.hasScope('languages.read'));
   }
 
   toggleAdministration(): void {

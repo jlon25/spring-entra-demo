@@ -160,11 +160,15 @@ test('uses a native disclosure with keyboard cancellation, outside dismissal and
   await expect(links.getByRole('link', { name: 'Types d’audition', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(links.getByRole('link', { name: 'Lieu d’audition', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(links.getByRole('link', { name: 'Langues', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(links).toBeHidden();
   await expect(admin).toBeFocused();
   await admin.click();
-  await page.getByRole('heading', { name: 'Accueil', exact: true }).click();
+  // The expanded list can legitimately cover the content heading on desktop.
+  // The brand remains a genuinely outside, directly clickable header target.
+  await page.locator('.header-inner .brand').click();
   await expect(links).toBeHidden();
   await admin.click();
   await page.locator('#language').focus();
@@ -195,9 +199,9 @@ test('keeps the expanded administration links readable and reachable across lang
       await admin.click();
       const links = page.locator('#administration-links');
       const names = {
-        fr: ['Types d’audition', 'Lieu d’audition'],
-        de: ['Anhörungstypen', 'Anhörungsort'],
-        it: ['Tipi di audizione', 'Luogo di audizione']
+        fr: ['Types d’audition', 'Lieu d’audition', 'Langues'],
+        de: ['Anhörungstypen', 'Anhörungsort', 'Sprachen'],
+        it: ['Tipi di audizione', 'Luogo di audizione', 'Lingue']
       }[language];
       const boxes = [];
       for (const name of names) {
@@ -210,7 +214,9 @@ test('keeps the expanded administration links readable and reachable across lang
         await expect(link).toBeInViewport();
         boxes.push(box);
       }
-      expect(boxes[0].y + boxes[0].height).toBeLessThanOrEqual(boxes[1].y + 1);
+      for (let index = 1; index < boxes.length; index++) {
+        expect(boxes[index - 1].y + boxes[index - 1].height).toBeLessThanOrEqual(boxes[index].y + 1);
+      }
       expect(await page.evaluate(() =>
         document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1
       )).toBe(true);

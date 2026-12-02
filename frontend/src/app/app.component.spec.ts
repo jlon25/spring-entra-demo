@@ -11,7 +11,7 @@ class NavigationTargetComponent {}
 
 describe('Administration disclosure navigation with simulated authentication', () => {
   const authenticated = signal(true);
-  const scopes = signal(['hearing-types.read', 'hearing-venues.read']);
+  const scopes = signal(['hearing-types.read', 'hearing-venues.read', 'languages.read']);
   const auth = {
     authenticated, expired: signal(false),
     hasScope: (scope: string) => scopes().includes(scope),
@@ -19,14 +19,15 @@ describe('Administration disclosure navigation with simulated authentication', (
   };
   beforeEach(() => {
     authenticated.set(true);
-    scopes.set(['hearing-types.read', 'hearing-venues.read']);
+    scopes.set(['hearing-types.read', 'hearing-venues.read', 'languages.read']);
     auth.expired.set(false);
     auth.logout.mockClear();
     TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [provideRouter([
         { path: 'types-audition', component: NavigationTargetComponent },
-        { path: 'lieux-audition', component: NavigationTargetComponent }
+        { path: 'lieux-audition', component: NavigationTargetComponent },
+        { path: 'langues', component: NavigationTargetComponent }
       ]), { provide: AuthService, useValue: auth },
         { provide: LANGUAGE_STORAGE, useValue: null }]
     });
@@ -85,6 +86,10 @@ describe('Administration disclosure navigation with simulated authentication', (
     const { fixture, root, links } = setup();
     expect(links.querySelectorAll('a').length).toBe(1);
     expect(links.textContent).toContain('Lieu d’audition');
+    scopes.set(['languages.read']);
+    fixture.detectChanges();
+    expect(links.querySelectorAll('a').length).toBe(1);
+    expect(links.textContent).toContain('Langues');
     scopes.set(['hearing-types.write']);
     fixture.detectChanges();
     expect(root.querySelector('.administration-toggle')).toBeNull();
@@ -104,9 +109,11 @@ describe('Administration disclosure navigation with simulated authentication', (
     i18n.setLanguage('de'); fixture.detectChanges();
     expect(toggle.textContent).toContain('Einstellungen');
     expect(links.textContent).toContain('Anhörungsort');
+    expect(links.textContent).toContain('Sprachen');
     i18n.setLanguage('it'); fixture.detectChanges();
     expect(toggle.textContent).toContain('Impostazioni');
     expect(links.textContent).toContain('Luogo di audizione');
+    expect(links.textContent).toContain('Lingue');
     expect(links.hidden).toBe(false);
   });
 });

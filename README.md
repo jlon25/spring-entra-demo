@@ -1,6 +1,6 @@
 # spring-entra-demo
 
-API Spring Boot pour un frontend séparé, authentifiée par Bearer JWT via OAuth2 Resource Server. Le frontend Angular séparé propose une connexion locale et un accueil de vérification API. Le profil optionnel `postgres` raccorde l’API à PostgreSQL et expose les référentiels des types et lieux d’audition. Microsoft Entra sera intégré ultérieurement.
+API Spring Boot pour un frontend séparé, authentifiée par Bearer JWT via OAuth2 Resource Server. Le frontend Angular séparé propose une connexion locale et un accueil de vérification API. Le profil optionnel `postgres` raccorde l’API à PostgreSQL et expose les référentiels des types, lieux d’audition et langues. Microsoft Entra sera intégré ultérieurement.
 
 ## Prérequis et vérifications
 
@@ -29,7 +29,7 @@ Second terminal :
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-Le simulateur écoute uniquement `127.0.0.1:9000`. `GET /jwks` publie la clé publique. **`POST /token`** vérifie les identifiants avant d’émettre un JWT dont la durée est configurée par `DEV_IDENTITY_TOKEN_TTL_SECONDS` (300 secondes par défaut), avec `api.read`, `hearing-types.read`, `hearing-types.write`, `hearing-venues.read` et `hearing-venues.write` ; `GET /token` ne délivre plus de jeton (`405`). Les clés privées restent temporaires et aucun jeton ni mot de passe n’est journalisé.
+Le simulateur écoute uniquement `127.0.0.1:9000`. `GET /jwks` publie la clé publique. **`POST /token`** vérifie les identifiants avant d’émettre un JWT dont la durée est configurée par `DEV_IDENTITY_TOKEN_TTL_SECONDS` (300 secondes par défaut), avec `api.read`, `hearing-types.read`, `hearing-types.write`, `hearing-venues.read`, `hearing-venues.write`, `languages.read` et `languages.write` ; `GET /token` ne délivre plus de jeton (`405`). Les clés privées restent temporaires et aucun jeton ni mot de passe n’est journalisé.
 
 Il s’agit d’un compte de développement unique configuré par `DEV_IDENTITY_USERNAME` (défaut `local-user`) et `DEV_IDENTITY_PASSWORD` (obligatoire, 12 caractères minimum, sans valeur par défaut). Ce compte ne correspond ni à un utilisateur Ubuntu ni à un compte Microsoft. Aucun mot de passe n’est stocké en base ; il reste dans la configuration locale et la mémoire du simulateur. Ne pas réutiliser un vrai mot de passe personnel. Ce mécanisme n’est pas un serveur OAuth ni une authentification de production ; pas de création de compte, MFA, renouvellement ou révocation.
 
@@ -41,7 +41,7 @@ python3 dev/compose_smoke.py
 
 Le script utilise les ports par défaut et `local-user`. Pour un autre compte, exporter `DEV_IDENTITY_USERNAME`. La CI fournit un mot de passe éphémère par variable d’environnement ; en terminal il est demandé si cette variable n’est pas définie. Le script ne charge pas `.env` : pour un utilisateur autre que `local-user`, exporter `DEV_IDENTITY_USERNAME` dans le terminal de test.
 
-Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: application/json`, objet avec uniquement les champs texte `username` et `password`. Réponse valide : `200` avec `access_token`, `token_type: Bearer`, `expires_in` (durée configurée en secondes) et `scope: api.read hearing-types.read hearing-types.write hearing-venues.read hearing-venues.write`. Mauvais identifiants : `401` générique sans jeton. Les entrées mal formées sont rejetées. Le client ne peut choisir ni sujet, audience ni scope.
+Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: application/json`, objet avec uniquement les champs texte `username` et `password`. Réponse valide : `200` avec `access_token`, `token_type: Bearer`, `expires_in` (durée configurée en secondes) et `scope: api.read hearing-types.read hearing-types.write hearing-venues.read hearing-venues.write languages.read languages.write`. Mauvais identifiants : `401` générique sans jeton. Les entrées mal formées sont rejetées. Le client ne peut choisir ni sujet, audience ni scope.
 
 
 ## Contrat de sécurité
@@ -54,6 +54,8 @@ Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: applic
 | `POST /api/hearing-types`, `PUT /api/hearing-types/{id}`, `PUT /api/hearing-types/{id}/status` et `DELETE /api/hearing-types/{id}?version={version}` | Profil `postgres`, droit `hearing-types.write` |
 | `GET /api/hearing-venues` et `GET /api/hearing-venues/{id}` | Profil `postgres`, droit `hearing-venues.read` |
 | `POST /api/hearing-venues`, `PUT /api/hearing-venues/{id}` et `PUT /api/hearing-venues/{id}/status` | Profil `postgres`, droit `hearing-venues.write` |
+| `GET /api/languages` et `GET /api/languages/{id}` | Profil `postgres`, droit `languages.read` |
+| `POST /api/languages` et `PUT /api/languages/{id}` | Profil `postgres`, droit `languages.write` |
 | Toute autre route ou méthode | Refusée par défaut |
 
 Jeton absent/invalide : `401`. JWT valide sans scope requis : `403`. Seul RS256 est accepté avec une clé du JWKS configuré. Signature, issuer exact, audience et expiration obligatoire sont vérifiés ; `nbf` est vérifié s’il est présent. Tolérance d’horloge : 60 secondes. Les scopes `scope` ou `scp` deviennent des autorités `SCOPE_…`. L’identité n’accorde pas de permission sans règle explicite.
@@ -243,7 +245,7 @@ Saisir le mot de passe du simulateur défini dans `.env`, pas celui de SSH. La r
 
 Le [modèle métier révisé](docs/domain/audition-planning.md) place l’audition au centre : numéro de dossier externe alphanumérique (10 caractères maximum), langues, minorité, demande d’auditoire, type et lieu sont portés par chaque audition, sans fiche autonome de personne. Il décrit aussi le contexte dossier, les intervenants, disponibilités, préférences et règles de confirmation. Il distingue les règles validées des décisions encore ouvertes et propose les premiers scénarios d’acceptation.
 
-Le frontend Angular est en place sous la responsabilité du [spécialiste Angular](docs/agents/angular-developer.md). Les API des types et des lieux, leur persistance et leurs écrans Angular FR/DE/IT sont implémentés. Le socle permet la connexion et les référentiels sont accessibles dans Paramètres ; les auditions et les fonctions de planification restent à développer.
+Le frontend Angular est en place sous la responsabilité du [spécialiste Angular](docs/agents/angular-developer.md). Les API des types, lieux et langues, leur persistance et leurs écrans Angular FR/DE/IT sont implémentés. Le socle permet la connexion et les référentiels sont accessibles dans Paramètres ; les auditions et les fonctions de planification restent à développer.
 
 Le [découpage de la première tranche](docs/domain/first-slice-hearing-types.md) précise les petites PR prévues pour les types d’audition, PostgreSQL et l’interface Angular, ainsi que les décisions métier encore à confirmer.
 
@@ -364,10 +366,19 @@ V6 ajoute les lieux initiaux **Altstätten, Basel, Bern, Boudry, Chiasso, Wabern
 La suppression des lieux est désormais interdite. V8 révoque DELETE et ajoute une chronologie de désactivation/réactivation à dates choisies, protégée par la version du lieu et le droit `hearing-venues.write`. La date est inclusive (jour courant Europe/Zurich) ; les changements futurs sont conservés et l’état évolue sans cron. Les références et les données restent enregistrées ; aucune audition n’est déplacée ou annulée automatiquement. Les lieux supprimés avec une ancienne version ne sont pas recréés. Consulter le [parcours daté](docs/frontend/hearing-venues.md#désactiver-ou-réactiver-à-une-date). Sauvegarder puis reconstruire API et frontend ; aucun nouveau paramètre `.env`.
 
 
-Le menu central **Paramètres** regroupe **Types d’audition** et **Lieu d’audition**, avec traductions françaises, allemandes et italiennes. Les sous-menus suivent les droits de consultation ; les commandes de langue et de déconnexion restent à droite. Voir la [navigation des paramètres](docs/frontend/hearing-venues.md#navigation-des-paramètres).
+Le menu central **Paramètres** regroupe **Types d’audition**, **Lieu d’audition** et **Langues**, avec traductions françaises, allemandes et italiennes. Les sous-menus suivent les droits de consultation ; les commandes de langue et de déconnexion restent à droite. Voir la [navigation des paramètres](docs/frontend/hearing-venues.md#navigation-des-paramètres).
 
 
 Après fusion des lieux (PR #33), la suite est découpée en trois petites PR : **contrat des auditions**, **backend PostgreSQL/JWT**, puis **interface Angular FR/DE/IT**. Le [contrat proposé](docs/api/hearings.md) distingue les attributs validés des choix techniques et métier encore ouverts. Le backend et le formulaire ne sont pas encore implémentés ; aucune reconstruction Docker ni modification de `.env` n’est nécessaire pour cette étape documentaire.
 
 
-Précisions du 1er décembre 2026 dans le [contrat proposé des auditions](docs/api/hearings.md) : le numéro personnel est le numéro de dossier d’un autre système, alphanumérique et limité à 10 caractères ; la langue de la personne proviendra d’un référentiel backend ajustable avec libellés FR/DE/IT. La liste initiale nettoyée est reçue ; 86 entrées sont préparées dans la PR #36. Une PR fonctionnelle distincte devra remplacer la suppression des lieux actuellement livrée par une désactivation datée et réversible ; cette correction documentaire ne modifie pas encore le comportement de l’application.
+Précisions du 1er décembre 2026 dans le [contrat proposé des auditions](docs/api/hearings.md) : le numéro personnel est le numéro de dossier d’un autre système, alphanumérique et limité à 10 caractères ; la langue de la personne proviendra d’un référentiel backend ajustable avec libellés FR/DE/IT. La liste initiale nettoyée comporte 86 entrées. La désactivation/réactivation datée des lieux est livrée par la PR #35 ; la livraison de l’écran Langues réintègre aussi le backend de la PR #36 qui manquait sur master.
+
+
+## Référentiel des langues
+
+Le sous-menu **Paramètres → Langues** (Sprachen / Lingue) permet de consulter les 86 entrées initiales et leurs libellés traduits. Avec languages.write, les formulaires en modale permettent de créer et modifier une entrée ; languages.read suffit à la consultation. Aucun bouton de suppression n’est ajouté.
+
+La livraison réintègre sur master le backend qui avait été fusionné dans l’ancienne branche de la PR #35 par la PR #36. V9 reste identique : elle s’applique si nécessaire sans réinitialiser les langues déjà présentes. Les corrections documentaires du numéro de dossier et les autres fichiers de master sont conservés.
+
+Après sauvegarde, reconstruire **API, simulateur et frontend** avec les fichiers Compose habituels, puis **se déconnecter et se reconnecter** pour recevoir les droits des langues. Aucun nouveau paramètre .env. Voir le [guide de l’écran](docs/frontend/languages.md), le [contrat API](docs/api/languages.md) et les [données initiales](docs/data/languages-initial.csv).
