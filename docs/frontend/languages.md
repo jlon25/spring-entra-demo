@@ -16,7 +16,7 @@ Le code local identifie une entrée et ne change pas en édition. L’indicatif 
 4. Modifier une traduction, enregistrer puis recharger : les données doivent rester dans PostgreSQL, avec le même UUID et le même code.
 5. Vérifier les refus locaux : libellé vide ou dépassant 160 unités UTF-16 après normalisation, code invalide et indicatif autre que deux ou trois lettres minuscules.
 6. Vérifier un code déjà utilisé : le formulaire de création doit rester ouvert et permettre de choisir un autre code.
-7. Ouvrir la même entrée dans deux onglets. Modifier dans l’un puis enregistrer l’ancien formulaire dans l’autre : le second doit expliquer le conflit, conserver le brouillon et exiger un rechargement explicite avant une nouvelle confirmation.
+7. Ouvrir la même entrée dans deux onglets. Modifier dans l’un puis enregistrer l’ancien formulaire dans l’autre : le second doit expliquer le conflit et conserver le brouillon tant qu’aucun rechargement n’est demandé. Le rechargement explicite annoncé remplace ensuite tous les champs par les valeurs serveur : vérifier les autres traductions, réappliquer uniquement la modification voulue puis confirmer à nouveau.
 
 Les formulaires sont des modales accessibles : navigation Tab, fermeture Échap hors opération en cours et restitution du focus. Vérifier aussi la consultation en lecture seule et l’affichage à 320 pixels CSS. Les tests automatisés de viewport ne prouvent pas le zoom réel ni tous les appareils.
 

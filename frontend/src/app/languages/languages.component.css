@@ -21,7 +21,7 @@ input { box-sizing: border-box; width: 100%; min-width: 0; }
   .tag { display: none; }
   th, td { padding: .5rem; }
   button { min-width: 2.75rem; min-height: 2.75rem; }
-  .row-action { padding: .5rem; }
+  .row-action { min-width: 2.75rem; min-height: 2.75rem; padding: .5rem; }
   .action-label { display: none; }
 }
 @media (max-width: 30rem) {

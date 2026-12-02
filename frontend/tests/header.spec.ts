@@ -166,7 +166,9 @@ test('uses a native disclosure with keyboard cancellation, outside dismissal and
   await expect(links).toBeHidden();
   await expect(admin).toBeFocused();
   await admin.click();
-  await page.getByRole('heading', { name: 'Accueil', exact: true }).click();
+  // The expanded list can legitimately cover the content heading on desktop.
+  // The brand remains a genuinely outside, directly clickable header target.
+  await page.locator('.header-inner .brand').click();
   await expect(links).toBeHidden();
   await admin.click();
   await page.locator('#language').focus();
