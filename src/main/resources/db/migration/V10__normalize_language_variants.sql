@@ -238,10 +238,10 @@ FROM (VALUES
 -- A custom/unmapped entry gets its own neutral base, without invented geography.
 -- C + all 32 UUID hexadecimal digits fits 64 characters; no truncation or collision.
 INSERT INTO auditions.language_base (id, code, label_de, label_fr, label_it)
- SELECT gen_random_uuid(), 'C' || replace(id::text, '-', ''), label_de, label_fr, label_it
+ SELECT gen_random_uuid(), 'C' || upper(replace(id::text, '-', '')), label_de, label_fr, label_it
  FROM auditions.language_variant WHERE language_id IS NULL;
 UPDATE auditions.language_variant v SET language_id = b.id
- FROM auditions.language_base b WHERE v.language_id IS NULL AND b.code = 'C' || replace(v.id::text, '-', '');
+ FROM auditions.language_base b WHERE v.language_id IS NULL AND b.code = 'C' || upper(replace(v.id::text, '-', ''));
 ALTER TABLE auditions.language_variant ALTER COLUMN language_id SET NOT NULL;
 CREATE INDEX language_variant_language_idx ON auditions.language_variant(language_id);
 CREATE INDEX language_variant_region_idx ON auditions.language_variant(region_id);

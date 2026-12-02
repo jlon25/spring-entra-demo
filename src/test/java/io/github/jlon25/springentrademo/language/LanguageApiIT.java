@@ -324,11 +324,11 @@ class LanguageApiIT {
                     WHERE v.code IN ('CUSTOM_ONE', 'CUSTOM_TWO') ORDER BY v.code
                     """)) {
             assertThat(rows.next()).isTrue();
-            assertThat(rows.getString("base_code")).isEqualTo("Cffffffffffffffffffff000000000001");
+            assertThat(rows.getString("base_code")).isEqualTo("CFFFFFFFFFFFFFFFFFFFF000000000001");
             assertThat(rows.getLong("version")).isEqualTo(7);
             assertThat(rows.getObject("region_id")).isNull();
             assertThat(rows.next()).isTrue();
-            assertThat(rows.getString("base_code")).isEqualTo("Cffffffffffffffffffff000000000002");
+            assertThat(rows.getString("base_code")).isEqualTo("CFFFFFFFFFFFFFFFFFFFF000000000002");
             assertThat(rows.getLong("version")).isEqualTo(9);
             assertThat(rows.getObject("region_id")).isNull();
             assertThat(rows.next()).isFalse();

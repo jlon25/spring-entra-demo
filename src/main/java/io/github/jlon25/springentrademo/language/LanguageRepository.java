@@ -39,7 +39,7 @@ public class LanguageRepository {
         if (languageId == null) {
             languageId = UUID.randomUUID();
             jdbc.sql("INSERT INTO language_base (id, code, label_de, label_fr, label_it) VALUES (:id, :code, :de, :fr, :it)")
-                    .param("id", languageId).param("code", "C" + id.toString().replace("-", ""))
+                    .param("id", languageId).param("code", "C" + id.toString().replace("-", "").toUpperCase(java.util.Locale.ROOT))
                     .param("de", labels.de()).param("fr", labels.fr()).param("it", labels.it()).update();
         }
         requireActiveParent(languageId);
