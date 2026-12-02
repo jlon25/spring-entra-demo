@@ -53,11 +53,11 @@ public class SecurityConfiguration {
                         .hasAuthority("SCOPE_hearing-venues.write")
                         .requestMatchers(HttpMethod.PUT, "/api/hearing-venues/{id}", "/api/hearing-venues/{id}/status")
                         .hasAuthority("SCOPE_hearing-venues.write")
-                        .requestMatchers(HttpMethod.GET, "/api/languages", "/api/languages/{id}")
+                        .requestMatchers(HttpMethod.GET, "/api/languages", "/api/languages/{id}", "/api/language-bases", "/api/language-bases/{id}", "/api/geographic-regions", "/api/geographic-regions/{id}")
                         .hasAuthority("SCOPE_languages.read")
-                        .requestMatchers(HttpMethod.POST, "/api/languages")
+                        .requestMatchers(HttpMethod.POST, "/api/languages", "/api/language-bases", "/api/geographic-regions")
                         .hasAuthority("SCOPE_languages.write")
-                        .requestMatchers(HttpMethod.PUT, "/api/languages/{id}")
+                        .requestMatchers(HttpMethod.PUT, "/api/languages/{id}", "/api/languages/{id}/status", "/api/languages/{id}/association", "/api/language-bases/{id}", "/api/language-bases/{id}/status", "/api/geographic-regions/{id}")
                         .hasAuthority("SCOPE_languages.write")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
@@ -87,3 +87,4 @@ public class SecurityConfiguration {
         return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", message, null));
     }
 }
+

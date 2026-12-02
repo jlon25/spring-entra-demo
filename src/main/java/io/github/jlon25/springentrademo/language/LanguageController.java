@@ -34,8 +34,8 @@ public class LanguageController {
     }
 
     @GetMapping
-    public List<Language> list() {
-        return repository.findAll();
+    public List<Language> list(@org.springframework.web.bind.annotation.RequestParam(required = false) Boolean active) {
+        return repository.findAll().stream().filter(item -> active == null || item.effectiveActive() == active).toList();
     }
 
     @GetMapping("/{id}")
@@ -45,7 +45,7 @@ public class LanguageController {
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Language> create(@Valid @RequestBody CreateRequest request) {
-        Language created = repository.create(request.code(), request.languageTag(), request.labels().value());
+        Language created = repository.create(request.code(), request.languageTag(), request.labels().value(), request.languageId(), request.regionId());
         return ResponseEntity.created(URI.create("/api/languages/" + created.id())).body(created);
     }
 
@@ -58,6 +58,26 @@ public class LanguageController {
                             "The language was modified. Reload it before saving again.");
                 });
     }
+
+    @PutMapping(path = "/{id}/status", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public Language status(@PathVariable UUID id, @Valid @RequestBody StatusRequest request) {
+        return changed(id, repository.status(id, request.active(), request.version()));
+    }
+
+    @PutMapping(path = "/{id}/association", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public Language associate(@PathVariable UUID id, @Valid @RequestBody AssociationRequest request) {
+        return changed(id, repository.associate(id, request.languageId(), request.regionId(), request.version()));
+    }
+
+    private Language changed(UUID id, java.util.Optional<Language> result) {
+        return result.orElseGet(() -> {
+            if (repository.findById(id).isEmpty()) throw notFound();
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The language was modified. Reload it before saving again.");
+        });
+    }
+
+    public record StatusRequest(@NotNull Boolean active, @NotNull @PositiveOrZero Long version) {}
+    public record AssociationRequest(@NotNull UUID languageId, UUID regionId, @NotNull @PositiveOrZero Long version) {}
 
     private static ResponseStatusException notFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Language not found.");
@@ -78,10 +98,11 @@ public class LanguageController {
 
     public record CreateRequest(@NotBlank @Pattern(regexp = "[A-Z][A-Z0-9_-]{0,31}") String code,
             @Pattern(regexp = "[a-z]{2,3}") String languageTag,
-            @NotNull @Valid LabelsRequest labels) {
+            @NotNull @Valid LabelsRequest labels, UUID languageId, UUID regionId) {
     }
 
     public record UpdateRequest(@Pattern(regexp = "[a-z]{2,3}") String languageTag,
             @NotNull @Valid LabelsRequest labels, @NotNull @PositiveOrZero Long version) {
     }
 }
+

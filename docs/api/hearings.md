@@ -104,3 +104,12 @@ Critères à implémenter, **non exécutés ici** :
 - Migration depuis l’état précédant l’implémentation des auditions préservant les référentiels ; fixtures sans dépendance à l’ordre des classes.
 
 Découpage : contrat documentaire, puis backend PostgreSQL/JWT, puis frontend Angular et parcours réels. Le contrat ne constitue pas une livraison de ces fonctionnalités.
+
+
+## Référence linguistique retenue le 2 décembre 2026
+
+Cette précision remplace les passages antérieurs présentant la liste ou la forme de la référence linguistique comme encore indéfinies.
+
+La future propriété `personLanguageId` référencera l’UUID d’une **variante linguistique** : langue de base obligatoire et région facultative, via une association possédant son propre identifiant. Elle ne sera pas un couple libre de deux identifiants. Les 86 UUID actuels sont conservés lors de la normalisation ; voir la [décision sur les variantes](../domain/language-variants.md) et le [contrat du référentiel](languages.md).
+
+La création d’une audition ou un changement de variante devra exiger une variante active dont la langue de base est active. Les références historiques restent lisibles après désactivation, sans substitution automatique. Les API et tables d’auditions ne sont toujours pas implémentées dans cette tranche.

@@ -105,3 +105,12 @@ La prochaine PR est limitée au [contrat proposé des auditions](../api/hearings
 3. Finaliser les auditions en référençant ce catalogue et le numéro de dossier externe alphanumérique (10 caractères maximum), puis backend et interface.
 
 Le numéro de la prochaine migration n’est pas réservé par ce contrat : il sera attribué selon l’ordre réel des PR, sans modifier V1 à V7.
+
+
+## Référentiel linguistique partagé — décision du 2 décembre 2026
+
+Cette précision remplace les passages antérieurs présentant la liste ou la forme de la référence linguistique comme encore indéfinies.
+
+La langue de la personne sera choisie par l’UUID d’une **variante linguistique**, association d’une langue de base et d’une région facultative. Les compétences futures des interprètes référenceront ces mêmes variantes, avec un niveau sur chaque association interprète–variante. Une région n’est pas une preuve de dialecte ni de compétence ; aucune équivalence automatique entre variantes n’est retenue.
+
+La liste initiale est désormais intégrée : 86 variantes, avec identifiants stables et traductions DE/FR/IT. La normalisation conserve ces données. Une variante sera disponible pour une nouvelle sélection seulement si elle et sa langue de base sont actives ; les anciennes références ne sont pas supprimées. Le [modèle des variantes](language-variants.md) détaille les décisions et les limites. L’interface de gestion séparée constitue une PR distincte du backend ; les auditions et compétences restent à développer.

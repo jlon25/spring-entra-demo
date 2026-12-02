@@ -288,7 +288,7 @@ class HearingVenueApiIT {
             UUID expected = UUID.fromString("e8095afd-60eb-44f0-83a5-32dfba76910" + (index + 2));
             assertThat(locations.get(added.get(index))).containsExactly(Map.of("id", expected, "version", 0L));
         }
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("10");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(venueSnapshot()).isEqualTo(locations);
     }
@@ -661,3 +661,4 @@ class HearingVenueApiIT {
         }
     }
 }
+

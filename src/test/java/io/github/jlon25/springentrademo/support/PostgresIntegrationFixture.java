@@ -62,11 +62,42 @@ public final class PostgresIntegrationFixture {
             statement.setString(2, "Fictitious-customized-venue");
             statement.setLong(3, 11);
             statement.executeUpdate();
-            prepared = true;
+
         }
         catch (SQLException error) {
             throw new IllegalStateException("Cannot prepare the isolated pre-V6 fixture.", error);
         }
+        Flyway v9 = Flyway.configure()
+                .dataSource(required("TEST_DB_URL"), "auditions_migrator", required("TEST_DB_MIGRATION_PASSWORD"))
+                .schemas("auditions").defaultSchema("auditions").createSchemas(false).cleanDisabled(true).target("9").load();
+        v9.migrate();
+        try (Connection connection = migratorConnection(); var statement = connection.createStatement()) {
+            // Mutable source values deliberately contradict the initial catalogue.
+            statement.executeUpdate("UPDATE auditions.language_ref SET code = 'EDITED_SOURCE', language_tag = 'zz', label_fr = 'Modified without geography', version = 19 WHERE source_id = 1");
+            statement.executeUpdate("INSERT INTO auditions.language_ref (id, code, label_de, label_fr, label_it, version) VALUES ('ffffffff-ffff-ffff-ffff-000000000001', 'CUSTOM_ONE', 'Custom DE', 'Custom FR', 'Custom IT', 7), ('ffffffff-ffff-ffff-ffff-000000000002', 'CUSTOM_TWO', 'Other DE', 'Other FR', 'Other IT', 9)");
+            var before = new java.util.LinkedHashMap<UUID, String>();
+            try (var rows = statement.executeQuery("SELECT id, to_jsonb(v)::text FROM auditions.language_ref v")) {
+                while (rows.next()) before.put(rows.getObject(1, UUID.class), rows.getString(2));
+            }
+            Flyway.configure()
+                    .dataSource(required("TEST_DB_URL"), "auditions_migrator", required("TEST_DB_MIGRATION_PASSWORD"))
+                    .schemas("auditions").defaultSchema("auditions").createSchemas(false).cleanDisabled(true).load().migrate();
+            var after = new java.util.LinkedHashMap<UUID, String>();
+            try (var rows = statement.executeQuery("SELECT id, (to_jsonb(v) - 'language_id' - 'region_id' - 'active')::text FROM auditions.language_variant v")) {
+                while (rows.next()) after.put(rows.getObject(1, UUID.class), rows.getString(2));
+            }
+            if (!before.equals(after)) throw new IllegalStateException("V10 changed legacy identities or mutable values.");
+            try (var rows = statement.executeQuery("SELECT language_id::text, region_id::text FROM auditions.language_variant WHERE source_id = 1")) {
+                if (!rows.next() || !"b604f486-889e-4c3f-95d0-000000000001".equals(rows.getString(1))
+                        || rows.getString(2) == null) throw new IllegalStateException("Mapping must use source identity.");
+            }
+            // Restore the known seed only after proving the upgrade; custom rows remain for API assertions.
+            statement.executeUpdate("UPDATE auditions.language_variant SET code = 'L001', language_tag = 'sq', label_fr = 'Albanais (Kosovo)', version = 0 WHERE source_id = 1");
+            prepared = true;
+        } catch (SQLException error) {
+            throw new IllegalStateException("Cannot verify isolated V9 to V10 upgrade.", error);
+        }
+
     }
 
 
@@ -83,3 +114,4 @@ public final class PostgresIntegrationFixture {
         return value;
     }
 }
+
