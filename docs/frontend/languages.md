@@ -1,54 +1,67 @@
-# Gérer les langues dans Angular
+# Gérer les langues, régions et variantes dans Angular
 
-## Accès et données
+## Accès et organisation
 
-Après connexion, ouvrir **Paramètres → Langues** (allemand **Sprachen**, italien **Lingue**). Le lien apparaît avec languages.read ; la création et la modification exigent languages.write. Le backend vérifie chaque requête. Un accès direct à /langues sans droit de lecture doit expliquer le refus, sans charger les données.
+Après connexion, ouvrir **Paramètres → Langues** (allemand **Sprachen**, italien **Lingue**). La route reste `/langues`. Le droit `languages.read` permet la consultation ; `languages.write` permet les créations, modifications, associations et changements d’état. Le backend contrôle chaque requête ; masquer un bouton ne remplace pas une permission.
 
-Le référentiel commun comporte les 86 entrées initiales et leurs libellés DE/FR/IT. La langue d’interface choisit le libellé affiché, sans modifier la langue métier, l’UUID ou les autres traductions. Les libellés proviennent de la liste nettoyée fournie par l’utilisateur ; ils ne sont pas corrigés silencieusement.
+Trois onglets partagent le référentiel :
 
-Le code local identifie une entrée et ne change pas en édition. L’indicatif linguistique facultatif est une métadonnée : il ne prouve pas une compétence d’interprétation et peut être partagé par plusieurs entrées. Un indicatif manquant n’empêche pas la consultation. Cet écran ne propose pas de suppression. Dans la première PR de normalisation, les nouveaux contrôles d’association et d’activation sont disponibles par API ; leur interface arrive dans la PR dépendante.
+- **Variantes linguistiques** : choix métier d’une langue de base et d’une région facultative, avec UUID, code local, trois libellés, indicatif facultatif, état propre et état effectif.
+- **Langues de base** : langues communes aux variantes, libellés DE/FR/IT et activation.
+- **Régions géographiques** : pays ou zones, avec code et libellés DE/FR/IT, sans activation.
+
+Les 86 variantes initiales conservent leurs UUID, codes et traductions. Les créations personnalisées antérieures restent présentes. Les codes sont immuables après création ; une traduction modifiée ne change pas l’identité de l’objet.
+
+## États et filtres
+
+Les onglets variantes et langues de base affichent **les actifs par défaut**, avec filtres inactifs et tous. Le filtre des variantes utilise leur état effectif :
+
+`effectivement active = variante active ET langue de base active`
+
+Désactiver une langue rend ses variantes indisponibles pour une nouvelle sélection sans modifier leurs drapeaux propres. Sa réactivation ne réactive pas les variantes désactivées individuellement. Une variante dont le parent est inactif peut donc rester dans la liste des inactifs après une réactivation propre ; l’écran en explique la raison. Les régions n’ont pas de filtre d’état.
+
+Aucune suppression physique n’est proposée. Les anciennes références sont conservées ; ces changements ne modifient pas automatiquement les futures auditions ou compétences. Ces deux fonctionnalités restent à développer.
+
+## Création, édition et association
+
+Créer une base et, si nécessaire, une région, puis une variante qui les réutilise. Une variante peut n’avoir aucune région. L’option explicite de création d’une base propre conserve la compatibilité des anciens parcours ; elle ne déduit ni pays ni dialecte à partir du texte.
+
+Les formulaires de libellés sont distincts de l’action **Associer**, qui modifie seulement la langue de base et la région d’une variante. Les bases inactives ne sont pas des cibles possibles pour une nouvelle association. Le changement d’état utilise une confirmation séparée et la version réellement lue.
+
+L’indicatif linguistique facultatif est une métadonnée, sans preuve de compétence d’un interprète. La langue d’interface choisit les libellés affichés sans modifier les données ni les UUID. Les trois traductions restent obligatoires, non blanches et limitées à 160 unités UTF-16 ; les codes des variantes sont limités à 32 caractères, ceux des bases et régions à 64.
+
+En cas de conflit 409, conserver le brouillon jusqu’à une décision explicite. Le rechargement remplace ensuite tous les champs concernés et la version par les valeurs serveur ; réappliquer seulement le changement voulu et confirmer de nouveau. Aucun réessai silencieux.
 
 ## Parcours de vérification
 
-1. Ouvrir la liste et vérifier notamment les codes L001 et L087.
-2. Changer la langue de l’interface FR/DE/IT : le libellé affiché doit suivre le choix sans reconnexion.
-3. Avec un droit d’écriture, créer une entrée fictive avec un code unique et les trois libellés ; l’indicatif peut rester vide.
-4. Modifier une traduction, enregistrer puis recharger : les données doivent rester dans PostgreSQL, avec le même UUID et le même code.
-5. Vérifier les refus locaux : libellé vide ou dépassant 160 unités UTF-16 après normalisation, code invalide et indicatif autre que deux ou trois lettres minuscules.
-6. Vérifier un code déjà utilisé : le formulaire de création doit rester ouvert et permettre de choisir un autre code.
-7. Ouvrir la même entrée dans deux onglets. Modifier dans l’un puis enregistrer l’ancien formulaire dans l’autre : le second doit expliquer le conflit et conserver le brouillon tant qu’aucun rechargement n’est demandé. Le rechargement explicite annoncé remplace ensuite tous les champs par les valeurs serveur : vérifier les autres traductions, réappliquer uniquement la modification voulue puis confirmer à nouveau.
+1. Ouvrir les variantes, vérifier L001 et L087, puis changer FR/DE/IT : les libellés suivent l’interface sans reconnexion.
+2. Créer une langue de base fictive, une région fictive et une variante liée, puis une variante sans région.
+3. Modifier une traduction et recharger : UUID, code et association restent stables.
+4. Avec **Associer**, modifier la région ou la retirer, sans changer les traductions.
+5. Désactiver une variante : elle disparaît des actifs et apparaît parmi les inactifs ; la réactiver pour la revoir.
+6. Désactiver une base : vérifier l’état effectif de ses variantes. Réactiver la base et vérifier qu’une variante désactivée individuellement le reste.
+7. Ouvrir deux onglets sur le même objet : une écriture périmée doit recevoir un conflit ; vérifier le brouillon, puis le remplacement complet des champs au rechargement explicite.
+8. Avec un compte en lecture seule, vérifier consultation possible et écritures refusées. Sans droit de lecture, aucun chargement ne doit être tenté.
+9. Vérifier les modales au clavier (Tab, Échap hors opération en cours, restitution du focus) et les listes à 320 pixels CSS. Les contrôles de viewport ne prouvent pas tous les appareils ni le zoom réel.
 
-Les formulaires sont des modales accessibles : navigation Tab, fermeture Échap hors opération en cours et restitution du focus. Vérifier aussi la consultation en lecture seule et l’affichage à 320 pixels CSS. Les tests automatisés de viewport ne prouvent pas le zoom réel ni tous les appareils.
+Utiliser des données fictives : les créations restent enregistrées et aucune suppression n’est disponible.
 
-Utiliser des entrées fictives : les données créées restent enregistrées, aucune suppression n’est disponible.
+## Déploiement et dépendance des PR
 
-## Mise à jour de la VM
+Cette interface dépend du backend normalisé de la **PR #39**. Fusionner d’abord le backend, puis la PR frontend. Pour tester la branche frontend avant fusion, elle inclut déjà ce backend ; ne pas tenter cet écran avec une ancienne API.
 
-Cette livraison réintègre le backend des langues qui avait été fusionné dans une ancienne branche au lieu de master. **Reconstruire aussi l’API et le simulateur**, pas uniquement le frontend.
-
-Après sauvegarde PostgreSQL et récupération de la branche de la PR :
+Sauvegarder PostgreSQL, conserver `.env` et les volumes, puis reconstruire depuis la branche voulue :
 
 ```sh
 docker compose -f compose.yaml -f compose.postgres.yaml -f compose.frontend.yaml up --build --wait --wait-timeout 240
 ```
 
-Conserver .env et les volumes. V9 crée le référentiel si elle n’est pas encore appliquée ; son contenu reste identique à la PR #36. L’écran initial seul n’ajoutait pas de migration ; la normalisation décrite en fin de guide ajoute V10 sans modifier les checksums précédents.
+Flyway applique V10 une seule fois au démarrage ; V1–V9 restent inchangées. Après le renommage de table, revenir à une ancienne API nécessite une restauration cohérente de la sauvegarde. Ne pas effacer le volume ni changer l’historique Flyway.
 
-**Se déconnecter puis se reconnecter** : les anciens JWT ne possèdent pas forcément languages.read et languages.write. En l’absence de ces droits, le menu reste masqué. Le simulateur reconstruit émet les droits requis ; aucun nouveau paramètre .env.
-
-Les ports et le tunnel existants restent valables, avec le port frontend 4200. Aucun déploiement n’est effectué automatiquement par l’agent.
+Les droits `languages.read` et `languages.write` existent déjà ; aucun nouveau paramètre `.env`. Un ancien JWT ne reçoit pas de nouveaux droits automatiquement : se reconnecter si nécessaire. Le tunnel reste celui des ports 8080, 9000 et 4200.
 
 ## Preuves et limites
 
-Les tests Angular simulent HTTP ; les tests navigateur métier utilisent les vrais services et PostgreSQL. Les résultats réellement exécutés sont détaillés dans la PR/CI. Aucune présence de fichier ne constitue à elle seule une preuve de réussite.
+Les tests Angular avec HTTP simulé vérifient les états, formulaires et erreurs ; ils ne prouvent ni PostgreSQL ni la validation d’un JWT. Les parcours navigateur métier utilisent les vrais services et une base PostgreSQL. Les résultats effectivement obtenus, associés au commit, sont dans la PR et sa CI.
 
-Le [contrat API](../api/languages.md) décrit UUID, code local, indicatif facultatif, données initiales et validations. L’utilisation des langues par les auditions et les compétences des interprètes reste une fonctionnalité future.
-
-
-## Normalisation du référentiel
-
-V10 conserve les variantes existantes et ajoute langues de base et régions. Le menu et la liste actuels restent utilisables : `/api/languages` continue de retourner les variantes, et les anciens formulaires restent compatibles. Une création sans parent explicite reçoit une langue de base propre ; une édition des traductions ne change pas son association.
-
-La PR suivante ajoutera les trois vues de gestion et le filtre d’état effectif. Une variante active dont le parent est inactif reste indisponible pour une nouvelle sélection. Voir le [modèle partagé](../domain/language-variants.md).
-
-Pour cette évolution, V10 est une nouvelle migration appliquée une seule fois au démarrage de l’API ; elle ne modifie pas les anciennes migrations. Sauvegarder avant reconstruction et conserver les volumes. Une ancienne image de l’API ne peut pas utiliser la table renommée : prévoir une restauration cohérente pour un retour à cette version.
+Voir le [contrat API](../api/languages.md) et le [modèle partagé](../domain/language-variants.md). Aucun moteur d’appariement, niveau de compétence, import ou déploiement distant automatique n’est ajouté.

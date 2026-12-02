@@ -390,6 +390,6 @@ Après sauvegarde, reconstruire **API, simulateur et frontend** avec les fichier
 
 Le référentiel est désormais partagé entre les futures auditions et compétences des interprètes : langue de base, région facultative et variante possédant son UUID propre. Les 86 identifiants existants et les données personnalisées sont conservés par V10 ; voir le [modèle](docs/domain/language-variants.md) et le [contrat API](docs/api/languages.md).
 
-Une variante n’est sélectionnable que si elle et sa langue de base sont actives. La gestion séparée dans Angular fait l’objet de la PR suivante ; **Paramètres → Langues** continue de fonctionner avec les variantes existantes.
+Une variante n’est sélectionnable que si elle et sa langue de base sont actives. **Paramètres → Langues** propose trois onglets : variantes linguistiques, langues de base et régions géographiques. Les variantes et bases affichent les actifs par défaut ; leurs filtres permettent de retrouver les inactifs pour les réactiver. Voir le [guide de gestion](docs/frontend/languages.md).
 
 Avant d’appliquer V10, effectuer la sauvegarde PostgreSQL décrite ci-dessus. Après renommage de la table, revenir à une ancienne API nécessite de restaurer une sauvegarde cohérente ; revenir seulement à l’ancienne image ne suffit pas. Conserver les volumes et `.env`.

@@ -8,7 +8,7 @@ La nouvelle liste remplace celle de 113 lignes. Elle contient 87 lignes, dont un
 
 Le [CSV initial](../data/languages-initial.csv) rend les données relisibles. SourceRow désigne le rang dans la nouvelle liste, pas les anciens IDs. Les libellés fournis ne sont pas corrigés silencieusement : certains mots et orthographes pourront être révisés explicitement par modification du référentiel.
 
-Le référentiel comprend le backend, ses données initiales et l’écran Angular **Paramètres → Langues**. V10 sépare langues de base, régions et variantes, en conservant les identifiants existants. L’écran actuel continue de consulter et modifier les variantes ; leur gestion séparée dans Angular arrive dans une PR dépendante. Le futur sélecteur des auditions reste une étape séparée. Ce n’est pas un import Excel/CSV automatique.
+Le référentiel comprend le backend, ses données initiales et l’écran Angular **Paramètres → Langues**. V10 sépare langues de base, régions et variantes, en conservant les identifiants existants. La PR frontend dépendante ajoute les onglets variantes, langues de base et régions, les associations et les filtres d’activation. Le futur sélecteur des auditions reste une étape séparée. Ce n’est pas un import Excel/CSV automatique.
 
 ## Identifiants et codes
 
@@ -108,7 +108,7 @@ Les nouvelles ressources `/api/language-bases` et `/api/geographic-regions` util
 
 ### Déploiement et retour arrière
 
-Sauvegarder PostgreSQL avant mise à jour. Reconstruire l’API avec la configuration Compose existante ; Flyway applique V10 au démarrage. Garder `.env` et les volumes. L’écran actuel reste utilisable pendant cette première tranche ; les nouveaux écrans seront livrés séparément.
+Sauvegarder PostgreSQL avant mise à jour. Reconstruire l’API avec la configuration Compose existante ; Flyway applique V10 au démarrage. Garder `.env` et les volumes. L’interface de la PR frontend dépendante exige ce backend. La liste des variantes et les langues de base y affichent les actifs par défaut ; l’API /api/languages continue toutefois de retourner la liste complète en l’absence de filtre.
 
 Après V10, une ancienne API qui requête `language_ref` n’est plus compatible avec la base. Un retour à cette version exige une restauration cohérente de la sauvegarde et de l’application, avec prise en compte des écritures réalisées depuis celle-ci. Ne pas effacer les volumes, changer les checksums, lancer un `repair` ou modifier l’historique pour simuler un retour arrière.
 
