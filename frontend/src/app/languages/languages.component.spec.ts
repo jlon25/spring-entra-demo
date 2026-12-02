@@ -172,6 +172,7 @@ describe('Languages with simulated HTTP responses', () => {
     page.reloadVersion(); http.expectOne(path + '/' + row.id).flush(server);
     expect(page.associationForm.getRawValue()).toEqual({ languageId: 'base-current', regionId: 'region-current' });
     expect(page.form.getRawValue()).toEqual({ code: server.code, languageTag: 'it', ...server.labels });
+    page.bases.set([{ ...row, id: 'base-current' }]);
     page.associationForm.controls.regionId.setValue(''); page.save();
     const update = http.expectOne(path + '/' + row.id + '/association');
     expect(update.request.body).toEqual({ languageId: 'base-current', regionId: null, version: 9 });
@@ -192,6 +193,17 @@ describe('Languages with simulated HTTP responses', () => {
     expect(retried.request.body).toEqual({ active: true, version: 4 });
     retried.flush({ ...row, effectiveActive: false, version: 5 }); http.expectOne(path).flush([{ ...row, effectiveActive: false }]);
     expect(page.visible()).toHaveLength(0);
+  });
+
+  it('refreshes the implicit parent after a legacy creation so its label is immediately available', () => {
+    const { page } = component(); page.create(); fill(page); page.save();
+    const saved = { ...row, id: 'new-variant', languageId: 'new-implicit-base', version: 0 };
+    http.expectOne(path).flush(saved);
+    http.expectOne('/api/language-bases').flush([{ ...row, id: 'new-implicit-base', labels: { ...row.labels, fr: 'Base nouvellement créée' } }]);
+    http.expectOne('/api/geographic-regions').flush([]);
+    http.expectOne(path).flush([saved]);
+    expect(page.labelFor(saved.languageId, page.bases())).toBe('Base nouvellement créée');
+    expect(page.optionsLoading()).toBe(false);
   });
 
 });

@@ -140,7 +140,7 @@ export class LanguagesComponent implements OnInit {
   }
   private canOpen(write: boolean): boolean {
     return this.auth.hasScope('languages.read') && (!write || this.auth.hasScope('languages.write'))
-      && !this.editor() && !this.saving() && !this.reloading();
+      && !this.editor() && !this.saving() && !this.reloading() && !this.optionsLoading();
   }
   cancel(): void {
     if (this.saving() || this.reloading()) return;
@@ -174,6 +174,7 @@ export class LanguagesComponent implements OnInit {
         : this.api.updateReference(editor.id!, input, editor.version!, this.kind());
     operation.pipe(finalize(() => this.saving.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
+        if (this.kind() === 'variants' && saved.languageId && !this.bases().some(base => base.id === saved.languageId)) this.loadOptions();
         this.closeEditor();
         this.noticeMessage.set({ key: 'language.saved', params: { code: saved.code } });
         this.load();
