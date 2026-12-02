@@ -1,0 +1,862 @@
+[
+  {
+    "sourceId": 1,
+    "code": "L001",
+    "languageTag": "sq",
+    "labels": {
+      "de": "Albanisch (Kosovo)",
+      "fr": "Albanais (Kosovo)",
+      "it": "Albanese (Kosovo)"
+    }
+  },
+  {
+    "sourceId": 2,
+    "code": "L002",
+    "languageTag": "am",
+    "labels": {
+      "de": "Amharisch (Äthiopien)",
+      "fr": "Amharique (Éthiopie)",
+      "it": "Amarico (Etiopia)"
+    }
+  },
+  {
+    "sourceId": 3,
+    "code": "L003",
+    "languageTag": "ar",
+    "labels": {
+      "de": "Arabisch (Algerien)",
+      "fr": "Arabe (Algérie)",
+      "it": "Arabo (Algeria)"
+    }
+  },
+  {
+    "sourceId": 4,
+    "code": "L004",
+    "languageTag": "ar",
+    "labels": {
+      "de": "Arabisch (Irak)",
+      "fr": "Arabe (Irak)",
+      "it": "Arabo (Iraq)"
+    }
+  },
+  {
+    "sourceId": 5,
+    "code": "L005",
+    "languageTag": "ar",
+    "labels": {
+      "de": "Arabisch (Lybien)",
+      "fr": "Arabe (Libye)",
+      "it": "Arabo (Libia)"
+    }
+  },
+  {
+    "sourceId": 6,
+    "code": "L006",
+    "languageTag": "ar",
+    "labels": {
+      "de": "Arabisch (Marokko)",
+      "fr": "Arabe (Maroc)",
+      "it": "Arabo (Marocco)"
+    }
+  },
+  {
+    "sourceId": 7,
+    "code": "L007",
+    "languageTag": "ar",
+    "labels": {
+      "de": "Arabisch (Palästina)",
+      "fr": "Arabe (Palestine)",
+      "it": "Arabo (Palestina)"
+    }
+  },
+  {
+    "sourceId": 8,
+    "code": "L008",
+    "languageTag": "ar",
+    "labels": {
+      "de": "Arabisch (Sudan)",
+      "fr": "Arabe (Soudan)",
+      "it": "Arabo (Sudan)"
+    }
+  },
+  {
+    "sourceId": 9,
+    "code": "L009",
+    "languageTag": "ar",
+    "labels": {
+      "de": "Arabisch (Syrien)",
+      "fr": "Arabe (Syrie)",
+      "it": "Arabo (Siria)"
+    }
+  },
+  {
+    "sourceId": 10,
+    "code": "L010",
+    "languageTag": "ar",
+    "labels": {
+      "de": "Arabisch (Tunesien)",
+      "fr": "Arabe (Tunisie)",
+      "it": "Arabo (Tunisia)"
+    }
+  },
+  {
+    "sourceId": 11,
+    "code": "L011",
+    "languageTag": "hy",
+    "labels": {
+      "de": "Armenisch (Armenien)",
+      "fr": "Arménien (Arménie)",
+      "it": "Armeno (Armenia)"
+    }
+  },
+  {
+    "sourceId": 12,
+    "code": "L012",
+    "languageTag": "az",
+    "labels": {
+      "de": "Aserbaidschanisch (Aserbaidschan)",
+      "fr": "Azerbaïdjanais (Azerbaïdjan)",
+      "it": "Azerbaigiano (Azerbaigian)"
+    }
+  },
+  {
+    "sourceId": 13,
+    "code": "L013",
+    "languageTag": null,
+    "labels": {
+      "de": "Badini (Irak)",
+      "fr": "Badini (Irak)",
+      "it": "Badini (Iraq)"
+    }
+  },
+  {
+    "sourceId": 14,
+    "code": "L014",
+    "languageTag": "bm",
+    "labels": {
+      "de": "Bambara (Mali)",
+      "fr": "Bambara (Mali)",
+      "it": "Bambara (Mali)"
+    }
+  },
+  {
+    "sourceId": 15,
+    "code": "L015",
+    "languageTag": "bn",
+    "labels": {
+      "de": "Bengali (Bangladesch)",
+      "fr": "Bengali (Bangladesh)",
+      "it": "Bengala (Bangladesh)"
+    }
+  },
+  {
+    "sourceId": 16,
+    "code": "L016",
+    "languageTag": "byn",
+    "labels": {
+      "de": "Bilen (Eritrea)",
+      "fr": "Bilen (Érythrée)",
+      "it": "Bilen (Eritrea)"
+    }
+  },
+  {
+    "sourceId": 17,
+    "code": "L017",
+    "languageTag": "bs",
+    "labels": {
+      "de": "Bosnisch (Bosnien und Herzegowina)",
+      "fr": "Bosniaque (Bosnie-Herzégovine)",
+      "it": "Bosniaco (Bosnia e Erzegovina)"
+    }
+  },
+  {
+    "sourceId": 18,
+    "code": "L018",
+    "languageTag": "bg",
+    "labels": {
+      "de": "Bulgarisch (Bulgarien)",
+      "fr": "Bulgar (Bulgarie)",
+      "it": "Bulgaro (Bulgaria)"
+    }
+  },
+  {
+    "sourceId": 19,
+    "code": "L019",
+    "languageTag": "my",
+    "labels": {
+      "de": "Burmesisch (Myanmar)",
+      "fr": "Birman (Myanmar)",
+      "it": "Birmano (Myanmar)"
+    }
+  },
+  {
+    "sourceId": 20,
+    "code": "L020",
+    "languageTag": "prs",
+    "labels": {
+      "de": "Dari (Afghanistan)",
+      "fr": "Dari (Afghanistan)",
+      "it": "Dari (Afghanistan)"
+    }
+  },
+  {
+    "sourceId": 21,
+    "code": "L021",
+    "languageTag": "dyu",
+    "labels": {
+      "de": "Dioula (Côte d'Ivoire)",
+      "fr": "Dioula (Côte d'Ivoire)",
+      "it": "Dioula (Côte d'Ivoire)"
+    }
+  },
+  {
+    "sourceId": 22,
+    "code": "L022",
+    "languageTag": "en",
+    "labels": {
+      "de": "Englisch (Sierra Leone)",
+      "fr": "Anglais (Sierra Leone)",
+      "it": "Inglese (Sierra Leone)"
+    }
+  },
+  {
+    "sourceId": 23,
+    "code": "L023",
+    "languageTag": "en",
+    "labels": {
+      "de": "Englisch (Gambia)",
+      "fr": "Anglais (Gambie)",
+      "it": "Inglese (Gambia)"
+    }
+  },
+  {
+    "sourceId": 24,
+    "code": "L024",
+    "languageTag": "en",
+    "labels": {
+      "de": "Englisch (Nigeria)",
+      "fr": "Anglais (Nigéria)",
+      "it": "Inglese (Nigeria)"
+    }
+  },
+  {
+    "sourceId": 25,
+    "code": "L025",
+    "languageTag": "ee",
+    "labels": {
+      "de": "Ewe (Togo)",
+      "fr": "Ewé (Togo)",
+      "it": "Ewe (Togo)"
+    }
+  },
+  {
+    "sourceId": 26,
+    "code": "L026",
+    "languageTag": "fa",
+    "labels": {
+      "de": "Farsi (Iran)",
+      "fr": "Farsi (Iran)",
+      "it": "Farsi (Iran)"
+    }
+  },
+  {
+    "sourceId": 27,
+    "code": "L027",
+    "languageTag": "fr",
+    "labels": {
+      "de": "Français (DRK)",
+      "fr": "Français (DRK)",
+      "it": "Francese (RDC)"
+    }
+  },
+  {
+    "sourceId": 28,
+    "code": "L028",
+    "languageTag": "fr",
+    "labels": {
+      "de": "Français (Guinea)",
+      "fr": "Français (Guinée)",
+      "it": "Francese (Guinea)"
+    }
+  },
+  {
+    "sourceId": 29,
+    "code": "L029",
+    "languageTag": "ka",
+    "labels": {
+      "de": "Georgisch (Georgien)",
+      "fr": "Géorgien (Géorgie)",
+      "it": "Georgiano (Georgia)"
+    }
+  },
+  {
+    "sourceId": 30,
+    "code": "L030",
+    "languageTag": "ha",
+    "labels": {
+      "de": "Hausa (Nigeria)",
+      "fr": "Haoussa (Nigéria)",
+      "it": "Hausa (Nigeria)"
+    }
+  },
+  {
+    "sourceId": 31,
+    "code": "L031",
+    "languageTag": "ig",
+    "labels": {
+      "de": "Igbo (Nigeria)",
+      "fr": "Igbo (Nigéria)",
+      "it": "Igbo (Nigeria)"
+    }
+  },
+  {
+    "sourceId": 32,
+    "code": "L032",
+    "languageTag": "id",
+    "labels": {
+      "de": "Indonesisch (Indonesien)",
+      "fr": "Indonésien (Indonésie)",
+      "it": "Indonesiano (Indonesia)"
+    }
+  },
+  {
+    "sourceId": 33,
+    "code": "L033",
+    "languageTag": "yue",
+    "labels": {
+      "de": "Kantonesisch (VR China)",
+      "fr": "Cantonais (République populaire de Chine)",
+      "it": "Cantonese (RP Cina)"
+    }
+  },
+  {
+    "sourceId": 34,
+    "code": "L034",
+    "languageTag": "rn",
+    "labels": {
+      "de": "Kirundi (Burundi)",
+      "fr": "Kirundi (Burundi)",
+      "it": "Kirundi (Burundi)"
+    }
+  },
+  {
+    "sourceId": 35,
+    "code": "L035",
+    "languageTag": "rw",
+    "labels": {
+      "de": "Kinyarwanda (Rwanda)",
+      "fr": "Kinyarwanda (Rwanda)",
+      "it": "Kinyarwanda (Ruanda)"
+    }
+  },
+  {
+    "sourceId": 36,
+    "code": "L036",
+    "languageTag": "kri",
+    "labels": {
+      "de": "Krio (Sierra Leone)",
+      "fr": "Krio (Sierra Leone)",
+      "it": "Krio (Sierra Leone)"
+    }
+  },
+  {
+    "sourceId": 37,
+    "code": "L037",
+    "languageTag": null,
+    "labels": {
+      "de": "Kriol (Guinea-Bissau)",
+      "fr": "Kriol (Guinée-Bissau)",
+      "it": "Kriol (Guinea-Bissau)"
+    }
+  },
+  {
+    "sourceId": 38,
+    "code": "L038",
+    "languageTag": null,
+    "labels": {
+      "de": "Kurmanci (Syrien)",
+      "fr": "Kurmanci (Syrie)",
+      "it": "Kurmanci (Siria)"
+    }
+  },
+  {
+    "sourceId": 39,
+    "code": "L039",
+    "languageTag": null,
+    "labels": {
+      "de": "Kurmanci (Türkei)",
+      "fr": "Kurmanci (Turquie)",
+      "it": "Kurmanci (Turchia)"
+    }
+  },
+  {
+    "sourceId": 40,
+    "code": "L040",
+    "languageTag": "ln",
+    "labels": {
+      "de": "Lingala (DRK)",
+      "fr": "Lingala (RDC)",
+      "it": "Lingala (RDC)"
+    }
+  },
+  {
+    "sourceId": 41,
+    "code": "L041",
+    "languageTag": null,
+    "labels": {
+      "de": "Malinké (Guinea)",
+      "fr": "Malinké (Guinée)",
+      "it": "Malinké (Guinea)"
+    }
+  },
+  {
+    "sourceId": 42,
+    "code": "L042",
+    "languageTag": "cmn",
+    "labels": {
+      "de": "Mandarin (China)",
+      "fr": "Mandarin (Chine)",
+      "it": "Mandarino (RP Cina)"
+    }
+  },
+  {
+    "sourceId": 43,
+    "code": "L043",
+    "languageTag": "mnk",
+    "labels": {
+      "de": "Mandinka (Senegal, Gambia, Guinea-Buissau)",
+      "fr": "Mandinka (Sénégal, Gambie, Guinée-Bissau)",
+      "it": "Mandinka (Senegal, Gambia, Guinea-Buissau)"
+    }
+  },
+  {
+    "sourceId": 45,
+    "code": "L045",
+    "languageTag": "mk",
+    "labels": {
+      "de": "Mazedonisch (Mazedonien)",
+      "fr": "Macédonien (Macédoine)",
+      "it": "Macedone (Macedonia)"
+    }
+  },
+  {
+    "sourceId": 46,
+    "code": "L046",
+    "languageTag": "mn",
+    "labels": {
+      "de": "Mongolisch (VR China)",
+      "fr": "Mongol (République populaire de Chine)",
+      "it": "Mongolo (RP Cina)"
+    }
+  },
+  {
+    "sourceId": 47,
+    "code": "L047",
+    "languageTag": "ne",
+    "labels": {
+      "de": "Nepali (Nepal)",
+      "fr": "Népalais (Népal)",
+      "it": "Nepali (Nepal)"
+    }
+  },
+  {
+    "sourceId": 48,
+    "code": "L048",
+    "languageTag": "om",
+    "labels": {
+      "de": "Oromo (Äthiopien)",
+      "fr": "Oromo (Éthiopie)",
+      "it": "Oromo (Etiopia)"
+    }
+  },
+  {
+    "sourceId": 49,
+    "code": "L049",
+    "languageTag": "ps",
+    "labels": {
+      "de": "Paschto (Afghanistan)",
+      "fr": "Pachto (Afghanistan)",
+      "it": "Pashto (Afghanistan)"
+    }
+  },
+  {
+    "sourceId": 50,
+    "code": "L050",
+    "languageTag": "ff",
+    "labels": {
+      "de": "Peul (Fuuta Jaloo, Guinea)",
+      "fr": "Peul (Fuuta Jaloo, Guinée)",
+      "it": "Peul (Fuuta Jaloo, Guinea)"
+    }
+  },
+  {
+    "sourceId": 51,
+    "code": "L051",
+    "languageTag": "ff",
+    "labels": {
+      "de": "Peul (Fuuta Tooro, Senegal)",
+      "fr": "Peul (Fuuta Tooro, Sénégal)",
+      "it": "Peul (Fuuta Tooro, Senegal)"
+    }
+  },
+  {
+    "sourceId": 52,
+    "code": "L052",
+    "languageTag": "pcm",
+    "labels": {
+      "de": "Pidgin-English (Nigeria)",
+      "fr": "Pidgin-anglais (Nigéria)",
+      "it": "Pidgin English (Nigeria)"
+    }
+  },
+  {
+    "sourceId": 53,
+    "code": "L053",
+    "languageTag": "pl",
+    "labels": {
+      "de": "Polnisch (Polen)",
+      "fr": "Polonais (Pologne)",
+      "it": "Polacco (Polonia)"
+    }
+  },
+  {
+    "sourceId": 54,
+    "code": "L054",
+    "languageTag": "pt",
+    "labels": {
+      "de": "Portugiesisch (Portugal)",
+      "fr": "Portugais (Portugal)",
+      "it": "Portoghese (Portogallo)"
+    }
+  },
+  {
+    "sourceId": 55,
+    "code": "L055",
+    "languageTag": null,
+    "labels": {
+      "de": "Punjabi (Pakistan)",
+      "fr": "Punjabi (Pakistan)",
+      "it": "Punjabi (Pakistan)"
+    }
+  },
+  {
+    "sourceId": 56,
+    "code": "L056",
+    "languageTag": "rhg",
+    "labels": {
+      "de": "Rohingya (Myanmar)",
+      "fr": "Rohingya (Myanmar)",
+      "it": "Rohingya (Myanmar)"
+    }
+  },
+  {
+    "sourceId": 57,
+    "code": "L057",
+    "languageTag": "rom",
+    "labels": {
+      "de": "Romanes (Kosovo)",
+      "fr": "Romanes (Kosovo)",
+      "it": "Romanes (Kosovo)"
+    }
+  },
+  {
+    "sourceId": 58,
+    "code": "L058",
+    "languageTag": "ro",
+    "labels": {
+      "de": "Rumänisch (Rumänien)",
+      "fr": "Roumain (Roumanie)",
+      "it": "Rumeno (Romania)"
+    }
+  },
+  {
+    "sourceId": 59,
+    "code": "L059",
+    "languageTag": "ru",
+    "labels": {
+      "de": "Russisch (Russische Föderation)",
+      "fr": "Russe (Fédération de Russie)",
+      "it": "Russo (Federazione Russa)"
+    }
+  },
+  {
+    "sourceId": 60,
+    "code": "L060",
+    "languageTag": "ssy",
+    "labels": {
+      "de": "Saho (Eritrea)",
+      "fr": "Saho (Érythrée)",
+      "it": "Saho (Eritrea)"
+    }
+  },
+  {
+    "sourceId": 61,
+    "code": "L061",
+    "languageTag": "sr",
+    "labels": {
+      "de": "Serbisch (Serbien)",
+      "fr": "Serbe (Serbie)",
+      "it": "Serbo (Serbia)"
+    }
+  },
+  {
+    "sourceId": 62,
+    "code": "L062",
+    "languageTag": "si",
+    "labels": {
+      "de": "Singhalesisch (Sri Lanka)",
+      "fr": "Cingalais (Sri Lanka)",
+      "it": "Singalese (Sri Lanka)"
+    }
+  },
+  {
+    "sourceId": 63,
+    "code": "L063",
+    "languageTag": "so",
+    "labels": {
+      "de": "Somali (Somalia)",
+      "fr": "Somalien (Somalie)",
+      "it": "Somalo (Somalia)"
+    }
+  },
+  {
+    "sourceId": 64,
+    "code": "L064",
+    "languageTag": null,
+    "labels": {
+      "de": "Sorani (Irak)",
+      "fr": "Sorani (Irak)",
+      "it": "Sorani (Iraq)"
+    }
+  },
+  {
+    "sourceId": 65,
+    "code": "L065",
+    "languageTag": null,
+    "labels": {
+      "de": "Sorani (Iran)",
+      "fr": "Sorani (Iran)",
+      "it": "Sorani (Iran)"
+    }
+  },
+  {
+    "sourceId": 66,
+    "code": "L066",
+    "languageTag": "es",
+    "labels": {
+      "de": "Spanisch (Kolumbien)",
+      "fr": "Espagnol (Colombie)",
+      "it": "Spagnolo (Colombia)"
+    }
+  },
+  {
+    "sourceId": 67,
+    "code": "L067",
+    "languageTag": "es",
+    "labels": {
+      "de": "Spanisch (Venezuela)",
+      "fr": "Espagnol (Venezuela)",
+      "it": "Spagnolo (Venezuela)"
+    }
+  },
+  {
+    "sourceId": 68,
+    "code": "L068",
+    "languageTag": "sus",
+    "labels": {
+      "de": "Susu (Guinea)",
+      "fr": "Susu (Guinée)",
+      "it": "Susu (Guinea)"
+    }
+  },
+  {
+    "sourceId": 69,
+    "code": "L069",
+    "languageTag": "sw",
+    "labels": {
+      "de": "Swahili (Kenia)",
+      "fr": "Swahili (Kenya)",
+      "it": "Swahili (Kenia)"
+    }
+  },
+  {
+    "sourceId": 70,
+    "code": "L070",
+    "languageTag": "sw",
+    "labels": {
+      "de": "Swahili (DRK)",
+      "fr": "Swahili (RDC)",
+      "it": "Swahili (RDC)"
+    }
+  },
+  {
+    "sourceId": 71,
+    "code": "L071",
+    "languageTag": "tg",
+    "labels": {
+      "de": "Tadschikisch (Tadschikistan)",
+      "fr": "Tadjik (Tadjikistan)",
+      "it": "Tagico (Tagikistan)"
+    }
+  },
+  {
+    "sourceId": 72,
+    "code": "L072",
+    "languageTag": "ta",
+    "labels": {
+      "de": "Tamilisch (Sri Lanka)",
+      "fr": "Tamoul (Sri Lanka)",
+      "it": "Tamil (Sri Lanka)"
+    }
+  },
+  {
+    "sourceId": 73,
+    "code": "L073",
+    "languageTag": "adx",
+    "labels": {
+      "de": "Tibetisch (Amdo)",
+      "fr": "Tibétain (Amdo)",
+      "it": "Tibetano (Amdo)"
+    }
+  },
+  {
+    "sourceId": 74,
+    "code": "L074",
+    "languageTag": "khg",
+    "labels": {
+      "de": "Tibetisch (Kham)",
+      "fr": "Tibétain (Kham)",
+      "it": "Tibetano (Kham)"
+    }
+  },
+  {
+    "sourceId": 75,
+    "code": "L075",
+    "languageTag": "bo",
+    "labels": {
+      "de": "Tibetisch (Standard)",
+      "fr": "Tibétain (standard)",
+      "it": "Tibetano (Standard)"
+    }
+  },
+  {
+    "sourceId": 76,
+    "code": "L076",
+    "languageTag": "tig",
+    "labels": {
+      "de": "Tigre (Eritrea)",
+      "fr": "Tigréen (Érythrée)",
+      "it": "Tigre (Eritrea)"
+    }
+  },
+  {
+    "sourceId": 77,
+    "code": "L077",
+    "languageTag": "ti",
+    "labels": {
+      "de": "Tigrinya (Eritrea)",
+      "fr": "Tigrigna (Érythrée)",
+      "it": "Tigrigna (Eritrea)"
+    }
+  },
+  {
+    "sourceId": 78,
+    "code": "L078",
+    "languageTag": "tr",
+    "labels": {
+      "de": "Türkisch (Türkei)",
+      "fr": "Turc (Turquie)",
+      "it": "Turco (Turchia)"
+    }
+  },
+  {
+    "sourceId": 79,
+    "code": "L079",
+    "languageTag": "tw",
+    "labels": {
+      "de": "Twi (Ghana)",
+      "fr": "Twi (Ghana)",
+      "it": "Twi (Ghana)"
+    }
+  },
+  {
+    "sourceId": 80,
+    "code": "L080",
+    "languageTag": "ug",
+    "labels": {
+      "de": "Uigurisch (VR China)",
+      "fr": "Ouïghour (République populaire de Chine)",
+      "it": "Uiguro (RP Cina)"
+    }
+  },
+  {
+    "sourceId": 81,
+    "code": "L081",
+    "languageTag": "uk",
+    "labels": {
+      "de": "Ukrainisch (Ukrainie)",
+      "fr": "Ukrainien (Ukraine)",
+      "it": "Ucraino (Ucraina)"
+    }
+  },
+  {
+    "sourceId": 82,
+    "code": "L082",
+    "languageTag": "hu",
+    "labels": {
+      "de": "Ungarisch (Ungarn)",
+      "fr": "Hongrois (Hongrie)",
+      "it": "Ungherese (Ungheria)"
+    }
+  },
+  {
+    "sourceId": 83,
+    "code": "L083",
+    "languageTag": "ur",
+    "labels": {
+      "de": "Urdu (Pakistan)",
+      "fr": "Ourdou (Pakistan)",
+      "it": "Urdu (Pakistan)"
+    }
+  },
+  {
+    "sourceId": 84,
+    "code": "L084",
+    "languageTag": "uz",
+    "labels": {
+      "de": "Usbekisch (Afghanistan)",
+      "fr": "Ouzbek (Afghanistan)",
+      "it": "Usbeco (Afghanistan)"
+    }
+  },
+  {
+    "sourceId": 85,
+    "code": "L085",
+    "languageTag": "vi",
+    "labels": {
+      "de": "Vietnamesisch (Vietnam)",
+      "fr": "Vietnamien (Vietnam)",
+      "it": "Vietnamita (Vietnam)"
+    }
+  },
+  {
+    "sourceId": 86,
+    "code": "L086",
+    "languageTag": "wo",
+    "labels": {
+      "de": "Wolof (Senegal)",
+      "fr": "Wolof (Sénégal)",
+      "it": "Wolof (Senegal)"
+    }
+  },
+  {
+    "sourceId": 87,
+    "code": "L087",
+    "languageTag": "yo",
+    "labels": {
+      "de": "Yoruba (Nigeria)",
+      "fr": "Yoruba (Nigéria)",
+      "it": "Yoruba (Nigeria)"
+    }
+  }
+]

@@ -18,6 +18,11 @@ export const routes: Routes = [
     loadComponent: () => import('./venues/venues.component').then(module => module.VenuesComponent),
     canActivate: [authGuard]
   },
+  {
+    path: 'langues',
+    loadComponent: () => import('./languages/languages.component').then(module => module.LanguagesComponent),
+    canActivate: [authGuard]
+  },
   { path: '', redirectTo: 'accueil', pathMatch: 'full' },
   { path: '**', redirectTo: 'accueil' }
 ];
