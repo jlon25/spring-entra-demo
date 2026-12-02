@@ -168,3 +168,12 @@ Les imports/exports, récurrences, calendrier avancé, optimisation financière 
 Le numéro personnel désigne un **dossier externe alphanumérique de 10 caractères maximum**. La langue de la personne provient d’un **référentiel backend ajustable, traduit en FR/DE/IT**, dont la liste initiale sera fournie par l’utilisateur.
 
 Nouvelle règle demandée pour les lieux d’organisation : **interdire la suppression physique** et proposer une **désactivation à partir d’une date**, réversible. La réactivation peut également être datée, conformément à la réponse de l’utilisateur. Cette règle doit être livrée dans une PR fonctionnelle séparée ; le code actuellement fusionné permet encore DELETE. Les lieux et leurs références historiques doivent être conservés. Aucun déplacement ou annulation automatique d’une audition n’est décidé par cette correction documentaire.
+
+
+## Référentiel linguistique partagé — décision du 2 décembre 2026
+
+Cette précision remplace les passages antérieurs présentant la liste ou la forme de la référence linguistique comme encore indéfinies.
+
+La langue de la personne sera choisie par l’UUID d’une **variante linguistique**, association d’une langue de base et d’une région facultative. Les compétences futures des interprètes référenceront ces mêmes variantes, avec un niveau sur chaque association interprète–variante. Une région n’est pas une preuve de dialecte ni de compétence ; aucune équivalence automatique entre variantes n’est retenue.
+
+La liste initiale est désormais intégrée : 86 variantes, avec identifiants stables et traductions DE/FR/IT. La normalisation conserve ces données. Une variante sera disponible pour une nouvelle sélection seulement si elle et sa langue de base sont actives ; les anciennes références ne sont pas supprimées. Le [modèle des variantes](language-variants.md) détaille les décisions et les limites. L’interface de gestion séparée constitue une PR distincte du backend ; les auditions et compétences restent à développer.

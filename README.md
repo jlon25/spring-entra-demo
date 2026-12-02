@@ -55,7 +55,9 @@ Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: applic
 | `GET /api/hearing-venues` et `GET /api/hearing-venues/{id}` | Profil `postgres`, droit `hearing-venues.read` |
 | `POST /api/hearing-venues`, `PUT /api/hearing-venues/{id}` et `PUT /api/hearing-venues/{id}/status` | Profil `postgres`, droit `hearing-venues.write` |
 | `GET /api/languages` et `GET /api/languages/{id}` | Profil `postgres`, droit `languages.read` |
-| `POST /api/languages` et `PUT /api/languages/{id}` | Profil `postgres`, droit `languages.write` |
+| `POST /api/languages`, `PUT /api/languages/{id}`, `PUT /api/languages/{id}/association` et `PUT /api/languages/{id}/status` | Profil `postgres`, droit `languages.write` |
+| `GET /api/language-bases` et `GET /api/language-bases/{id}` ; `GET /api/geographic-regions` et `GET /api/geographic-regions/{id}` | Profil `postgres`, droit `languages.read` |
+| `POST /api/language-bases`, `PUT /api/language-bases/{id}`, `PUT /api/language-bases/{id}/status` ; `POST /api/geographic-regions` et `PUT /api/geographic-regions/{id}` | Profil `postgres`, droit `languages.write` |
 | Toute autre route ou méthode | Refusée par défaut |
 
 Jeton absent/invalide : `401`. JWT valide sans scope requis : `403`. Seul RS256 est accepté avec une clé du JWKS configuré. Signature, issuer exact, audience et expiration obligatoire sont vérifiés ; `nbf` est vérifié s’il est présent. Tolérance d’horloge : 60 secondes. Les scopes `scope` ou `scp` deviennent des autorités `SCOPE_…`. L’identité n’accorde pas de permission sans règle explicite.
@@ -382,3 +384,12 @@ Le sous-menu **Paramètres → Langues** (Sprachen / Lingue) permet de consulter
 La livraison réintègre sur master le backend qui avait été fusionné dans l’ancienne branche de la PR #35 par la PR #36. V9 reste identique : elle s’applique si nécessaire sans réinitialiser les langues déjà présentes. Les corrections documentaires du numéro de dossier et les autres fichiers de master sont conservés.
 
 Après sauvegarde, reconstruire **API, simulateur et frontend** avec les fichiers Compose habituels, puis **se déconnecter et se reconnecter** pour recevoir les droits des langues. Aucun nouveau paramètre .env. Voir le [guide de l’écran](docs/frontend/languages.md), le [contrat API](docs/api/languages.md) et les [données initiales](docs/data/languages-initial.csv).
+
+
+### Évolution du référentiel linguistique
+
+Le référentiel est désormais partagé entre les futures auditions et compétences des interprètes : langue de base, région facultative et variante possédant son UUID propre. Les 86 identifiants existants et les données personnalisées sont conservés par V10 ; voir le [modèle](docs/domain/language-variants.md) et le [contrat API](docs/api/languages.md).
+
+Une variante n’est sélectionnable que si elle et sa langue de base sont actives. La gestion séparée dans Angular fait l’objet de la PR suivante ; **Paramètres → Langues** continue de fonctionner avec les variantes existantes.
+
+Avant d’appliquer V10, effectuer la sauvegarde PostgreSQL décrite ci-dessus. Après renommage de la table, revenir à une ancienne API nécessite de restaurer une sauvegarde cohérente ; revenir seulement à l’ancienne image ne suffit pas. Conserver les volumes et `.env`.
