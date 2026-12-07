@@ -12,7 +12,7 @@ const listPath = path + '?active=true';
 const row: HearingVenue = { id: 'fictitious-venue', label: 'Lieu fictif', version: 2, active: true, statusChanges: [] };
 describe('Venues with simulated HTTP responses', () => {
   let http: HttpTestingController;
-  const permissions = { hasScope: vi.fn(() => true) };
+  const permissions = { hasScope: vi.fn((_scope: string) => true) };
   beforeEach(() => {
     // State stand-ins only: real modal focus and CSS are covered in browser tests.
     Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
@@ -69,13 +69,41 @@ describe('Venues with simulated HTTP responses', () => {
     fixture.detectChanges();
     http.expectOne(listPath).flush([row]);
     await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('.row-actions')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.row-actions button')).toBeNull();
     fixture.componentInstance.create();
     fixture.componentInstance.edit(row);
     fixture.componentInstance.requestStatus(row, false);
     fixture.componentInstance.confirmStatus();
     expect(fixture.componentInstance.editor()).toBeNull();
     http.expectNone(request => request.method !== 'GET');
+  });
+  it('allows a read-only viewer to inspect details without mutation controls', async () => {
+    permissions.hasScope.mockImplementation(scope => scope === 'hearing-venues.read');
+    const fixture = TestBed.createComponent(VenuesComponent);
+    fixture.detectChanges(); http.expectOne(listPath).flush([{ ...row, statusChanges: [
+      { effectiveDate: '2099-06-15', active: false }, { effectiveDate: '2099-06-16', active: true }
+    ] }]); await fixture.whenStable();
+    const show = fixture.nativeElement.querySelector('[aria-label="Afficher Lieu fictif"]') as HTMLButtonElement;
+    expect(show).not.toBeNull(); show.click(); await fixture.whenStable();
+    const fields = Array.from(fixture.nativeElement.querySelectorAll('dialog input, dialog textarea')) as (HTMLInputElement | HTMLTextAreaElement)[];
+    expect(fields.map(field => field.value)).toEqual(['Lieu fictif', 'Actif', '2099-06-15', 'Inactif', '2099-06-16', 'Actif']);
+    expect(fields.every(field => field.readOnly && !field.disabled && !!field.labels?.length)).toBe(true);
+    expect(fixture.nativeElement.querySelector('dialog select, dialog button[type="submit"]')).toBeNull();
+    fixture.componentInstance.closeView(); await fixture.whenStable();
+    fixture.componentInstance.create(); fixture.componentInstance.edit(row);
+    expect(fixture.componentInstance.editor()).toBeNull();
+    http.expectNone(request => request.method !== 'GET');
+  });
+  it('can schedule reactivation while the current venue remains active', () => {
+    const page = component(); page.requestStatus(row, false);
+    const choice = document.createElement('select');
+    choice.innerHTML = '<option value="active">Active</option>'; choice.value = 'active';
+    const event = new Event('change'); Object.defineProperty(event, 'target', { value: choice });
+    page.chooseStatus(event);
+    page.statusForm.setValue({ effectiveDate: '2099-06-16' }); page.confirmStatus();
+    const request = http.expectOne(path + '/' + row.id + '/status');
+    expect(request.request.body).toEqual({ active: true, effectiveDate: '2099-06-16', version: 2 });
+    request.flush({ ...row, version: 3 }); http.expectOne(listPath).flush([row]);
   });
   it('requires confirmation, keeps the snapshot version and blocks duplicate changes while saving', () => {
     const page = component();
@@ -188,7 +216,7 @@ describe('Venues with simulated HTTP responses', () => {
     http.expectOne(listPath).flush([scheduled]);
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('[aria-label="Supprimer Lieu fictif"]')).toBeNull();
-    const button = fixture.nativeElement.querySelector('[aria-label="Réactiver Lieu fictif"]') as HTMLButtonElement;
+    const button = fixture.nativeElement.querySelector('[aria-label="Désactiver Lieu fictif"]') as HTMLButtonElement;
     expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     button.click();
     fixture.componentInstance.statusForm.setValue({ effectiveDate: '2099-06-15' });

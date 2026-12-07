@@ -32,7 +32,7 @@ function writeResponse(page: Page, method: 'POST' | 'PUT' | 'DELETE'): Promise<R
 }
 
 async function createType(page: Page, label: string): Promise<void> {
-  await page.getByRole('button', { name: 'Nouveau type', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau', exact: true }).click();
   await fillType(page, label, '60', '0');
   const created = writeResponse(page, 'POST');
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
@@ -68,7 +68,7 @@ test('rejects invalid numbers locally before any write and accepts zero pause', 
   });
   await login(page);
   await openTypes(page);
-  await page.getByRole('button', { name: 'Nouveau type', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau', exact: true }).click();
   const label = 'Fictitious-browser-validation-' + Date.now();
   await fillType(page, label, '0', '0');
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
@@ -277,7 +277,7 @@ test('opens modals above a long list and restores focus after keyboard cancellat
   await expect(remove).toBeFocused();
   expect(writes).toBe(0);
 
-  const create = page.getByRole('button', { name: 'Nouveau type', exact: true });
+  const create = page.getByRole('button', { name: 'Nouveau', exact: true });
   await create.click();
   await expect(dialog).toHaveAccessibleName('Créer un type');
   await expect(dialog.getByLabel('Libellé', { exact: true })).toBeFocused();
@@ -299,7 +299,7 @@ test('keeps modal controls reachable in a short mobile viewport without page ove
   });
   await login(page);
   await openTypes(page);
-  await page.getByRole('button', { name: 'Nouveau type', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   const bounds = await dialog.boundingBox();
@@ -316,7 +316,7 @@ test('keeps modal controls reachable in a short mobile viewport without page ove
   await expect(cancel).toBeInViewport();
   await cancel.click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Nouveau type', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Nouveau', exact: true })).toBeFocused();
 
   const remove = page.getByRole('button', { name: 'Supprimer Fictitious mobile modal type', exact: true });
   await remove.click();
@@ -326,4 +326,45 @@ test('keeps modal controls reachable in a short mobile viewport without page ove
   await cancelDelete.click();
   await expect(dialog).toBeHidden();
   await expect(remove).toBeFocused();
+});
+
+test('shows all row details in a read-only dialog and returns keyboard focus', async ({ page }) => {
+  let writes = 0;
+  page.on('request', request => {
+    if (request.method() !== 'GET' && new URL(request.url()).pathname.startsWith('/api/')) writes++;
+  });
+  await login(page);
+  await page.getByRole('button', { name: 'Paramètres', exact: true }).click(); await page.getByRole('link', { name: 'Types d’audition', exact: true }).click();
+  const show = page.getByRole('button', { name: /^Afficher / }).first();
+  await expect(show).toBeVisible();
+  await show.focus(); await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const fields = dialog.locator('input, textarea');
+  expect(await fields.count()).toBeGreaterThanOrEqual(2);
+  for (const field of await fields.all()) {
+    await expect(field).toHaveAttribute('readonly', '');
+    await expect(field).toBeEnabled();
+    await expect(field).toHaveAccessibleName(/.+/);
+    expect(await field.inputValue()).not.toBe('');
+  }
+  await expect(dialog.locator('select, button[type="submit"]')).toHaveCount(0);
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport();
+  await expect(fields.first()).toBeInViewport();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button', { name: 'Fermer', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape'); await expect(show).toBeFocused();
+  await show.click();
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(fields.first()).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button', { name: 'Fermer', exact: true })).toBeFocused();
+  for (let index = 0; index <= await fields.count(); index++) {
+    await page.keyboard.press('Tab');
+    expect(await dialog.evaluate(element => element.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press('Escape'); await expect(show).toBeFocused();
+  expect(writes).toBe(0);
 });

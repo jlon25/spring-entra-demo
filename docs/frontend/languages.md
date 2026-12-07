@@ -1,54 +1,82 @@
-# Gérer les langues dans Angular
+# Gérer les langues et leurs associations
 
-## Accès et données
+La liste suit le [guide commun de présentation](list-presentation.md) : barre **Afficher — filtre — Nouveau**, colonnes **Libellé / Langue de base / Région géographique / Actions** pour les associations, actions **Afficher**, **Modifier** et **Activer/Désactiver** selon les capacités du référentiel. Les langues et régions n’acquièrent aucune suppression.
 
-Après connexion, ouvrir **Paramètres → Langues** (allemand **Sprachen**, italien **Lingue**). Le lien apparaît avec languages.read ; la création et la modification exigent languages.write. Le backend vérifie chaque requête. Un accès direct à /langues sans droit de lecture doit expliquer le refus, sans charger les données.
+Les trois onglets utilisent une présentation neutre avec indicateur souligné et navigation clavier, distincte des boutons d’action. Déplacer le focus avec les flèches ou Début/Fin, puis sélectionner avec Entrée/Espace. Sur mobile, le résumé reste consultable intégralement via Afficher.
 
-Le référentiel commun comporte les 86 entrées initiales et leurs libellés DE/FR/IT. La langue d’interface choisit le libellé affiché, sans modifier la langue métier, l’UUID ou les autres traductions. Les libellés proviennent de la liste nettoyée fournie par l’utilisateur ; ils ne sont pas corrigés silencieusement.
+## Accès et trois onglets
 
-Le code local identifie une entrée et ne change pas en édition. L’indicatif linguistique facultatif est une métadonnée : il ne prouve pas une compétence d’interprétation et peut être partagé par plusieurs entrées. Un indicatif manquant n’empêche pas la consultation. Cet écran ne propose pas de suppression. Dans la première PR de normalisation, les nouveaux contrôles d’association et d’activation sont disponibles par API ; leur interface arrive dans la PR dépendante.
+Après connexion, ouvrir **Paramètres → Langues**, route `/langues`. La consultation exige `languages.read` ; les écritures exigent aussi `languages.write`. Le backend contrôle chaque appel.
+
+- **Associations langue–région** : combinaisons d’une langue et d’une région facultative, avec activation.
+- **Langues** : création et modification des traductions DE/FR/IT, avec activation.
+- **Régions** : création et modification des traductions DE/FR/IT, sans activation.
+
+Les codes des langues et régions sont définis à leur création et restent immuables. Chaque traduction est obligatoire, non blanche et limitée à 160 unités UTF-16. Une région peut être un pays ou une zone géographique ; elle ne prouve pas une variété dialectale.
+
+## Créer ou modifier une association
+
+Le formulaire **Nouvelle association langue–région** contient uniquement :
+
+1. Une liste de **langues existantes**, avec sélection obligatoire d’une langue active.
+2. Une liste de **régions**, avec l’option sans région.
+3. Un **aperçu automatique**, dans la langue d’interface.
+
+Exemple : langue Arabe, région Maroc → **Arabe (Maroc)**. Sans région → **Arabe**. Aucun code, indicatif linguistique ni traduction libre ne se saisit sur cette association. Une langue manquante se crée d’abord dans l’onglet Langues ; aucune création implicite n’est proposée.
+
+La modification de l’association change ses références, avec la version réellement lue. Les traductions se modifient exclusivement dans les onglets Langues ou Régions. Elles se répercutent sur l’affichage des associations au prochain chargement, sans changer leurs UUID, liens ni versions propres.
+
+Les détails sont en lecture seule. Les anciennes traductions stockées sur les variantes ne pilotent plus l’affichage et restent conservées comme données historiques. Le code technique des nouvelles associations est généré par le serveur.
+
+## États et filtres
+
+Les onglets associations et langues affichent les **actifs par défaut**, avec filtres inactifs et tous. Le filtre des associations utilise leur état effectif :
+
+`effectivement active = association active ET langue active`
+
+Désactiver une langue rend ses associations indisponibles pour une nouvelle sélection sans changer leurs drapeaux propres. Sa réactivation ne réactive pas les associations désactivées individuellement. Réactiver une association ne force pas sa langue ; l’écran explique pourquoi elle peut rester effectivement inactive.
+
+Les régions n’ont pas de filtre d’état. Aucune suppression physique ; aucune désactivation ne supprime les anciennes références. Les auditions et compétences d’interprètes restent des fonctionnalités futures.
+
+## Conflits et accessibilité
+
+Sur conflit 409, conserver le brouillon jusqu’au choix explicite de recharger. Le rechargement remplace toutes les références et la version de l’association, ou toutes les traductions et la version du référentiel concerné. Réappliquer seulement le changement voulu, puis confirmer ; aucun réessai silencieux.
+
+Les modales restent utilisables au clavier : Tab/Shift+Tab, Échap hors opération en cours et restitution du focus. Les actions ont un nom accessible et restent disponibles à partir de 320 pixels CSS. Le changement FR/DE/IT actualise les traductions, l’aperçu et les messages sans effacer le brouillon. Une simulation de viewport ne prouve pas tous les appareils ni le zoom réel.
 
 ## Parcours de vérification
 
-1. Ouvrir la liste et vérifier notamment les codes L001 et L087.
-2. Changer la langue de l’interface FR/DE/IT : le libellé affiché doit suivre le choix sans reconnexion.
-3. Avec un droit d’écriture, créer une entrée fictive avec un code unique et les trois libellés ; l’indicatif peut rester vide.
-4. Modifier une traduction, enregistrer puis recharger : les données doivent rester dans PostgreSQL, avec le même UUID et le même code.
-5. Vérifier les refus locaux : libellé vide ou dépassant 160 unités UTF-16 après normalisation, code invalide et indicatif autre que deux ou trois lettres minuscules.
-6. Vérifier un code déjà utilisé : le formulaire de création doit rester ouvert et permettre de choisir un autre code.
-7. Ouvrir la même entrée dans deux onglets. Modifier dans l’un puis enregistrer l’ancien formulaire dans l’autre : le second doit expliquer le conflit et conserver le brouillon tant qu’aucun rechargement n’est demandé. Le rechargement explicite annoncé remplace ensuite tous les champs par les valeurs serveur : vérifier les autres traductions, réappliquer uniquement la modification voulue puis confirmer à nouveau.
+1. Créer une langue fictive avec trois traductions et une région fictive avec trois traductions.
+2. Créer une association : vérifier les deux listes, l’aperçu et l’absence de champs code, indicatif ou libellés libres.
+3. Essayer sans langue : la création est refusée. Créer sans région : le libellé contient seulement la langue.
+4. Changer FR/DE/IT : les références et libellés composés suivent la langue d’affichage, sans changer d’UUID.
+5. Modifier une traduction de langue, puis une traduction de région ; recharger les associations et vérifier l’affichage composé, avec liens inchangés.
+6. Modifier une association pour changer ou retirer sa région ; vérifier le libellé obtenu.
+7. Désactiver une association, la retrouver parmi les inactifs et la réactiver. Vérifier aussi le cas d’une langue inactive et l’indépendance des deux états propres.
+8. Dans deux onglets, provoquer un conflit sur la même association ; vérifier brouillon puis remplacement complet au rechargement explicite.
+9. Vérifier consultation en lecture seule, refus des écritures sans scope, clavier, textes longs et largeurs 320, 390, 768, 1024, 1440 et 1920 pixels.
 
-Les formulaires sont des modales accessibles : navigation Tab, fermeture Échap hors opération en cours et restitution du focus. Vérifier aussi la consultation en lecture seule et l’affichage à 320 pixels CSS. Les tests automatisés de viewport ne prouvent pas le zoom réel ni tous les appareils.
-
-Utiliser des entrées fictives : les données créées restent enregistrées, aucune suppression n’est disponible.
+Utiliser uniquement des données fictives : les créations restent enregistrées et aucune suppression n’est disponible.
 
 ## Mise à jour de la VM
 
-Cette livraison réintègre le backend des langues qui avait été fusionné dans une ancienne branche au lieu de master. **Reconstruire aussi l’API et le simulateur**, pas uniquement le frontend.
-
-Après sauvegarde PostgreSQL et récupération de la branche de la PR :
+La PR #39 est déjà fusionnée dans master. La PR #40 est alignée sur master et simplifie maintenant le contrat d’écriture des associations. Reconstruire **API et frontend ensemble**, même si l’objectif initial est ergonomique :
 
 ```sh
 docker compose -f compose.yaml -f compose.postgres.yaml -f compose.frontend.yaml up --build --wait --wait-timeout 240
 ```
 
-Conserver .env et les volumes. V9 crée le référentiel si elle n’est pas encore appliquée ; son contenu reste identique à la PR #36. L’écran initial seul n’ajoutait pas de migration ; la normalisation décrite en fin de guide ajoute V10 sans modifier les checksums précédents.
+Conserver `.env` et les volumes. Cette révision ne modifie aucune migration V1–V10 et n’ajoute aucune migration. Si V10 est déjà appliquée, elle ne doit pas être rejouée. Une base plus ancienne recevra la V10 inchangée au démarrage ; sauvegarder avant une évolution de schéma.
 
-**Se déconnecter puis se reconnecter** : les anciens JWT ne possèdent pas forcément languages.read et languages.write. En l’absence de ces droits, le menu reste masqué. Le simulateur reconstruit émet les droits requis ; aucun nouveau paramètre .env.
-
-Les ports et le tunnel existants restent valables, avec le port frontend 4200. Aucun déploiement n’est effectué automatiquement par l’agent.
+Aucun nouveau scope ni paramètre `.env`. Le tunnel des ports 8080, 9000 et 4200 reste valable. L’ancien frontend de saisie libre et la nouvelle API ne doivent pas être déployés séparément.
 
 ## Preuves et limites
 
-Les tests Angular simulent HTTP ; les tests navigateur métier utilisent les vrais services et PostgreSQL. Les résultats réellement exécutés sont détaillés dans la PR/CI. Aucune présence de fichier ne constitue à elle seule une preuve de réussite.
+Les tests Angular avec HTTP simulé vérifient formulaires, états et erreurs, sans prouver PostgreSQL ni JWT. Les tests d’intégration et parcours navigateur métier utilisent PostgreSQL et des JWT signés. Les résultats réellement exécutés et leur commit figurent dans la PR/CI.
 
-Le [contrat API](../api/languages.md) décrit UUID, code local, indicatif facultatif, données initiales et validations. L’utilisation des langues par les auditions et les compétences des interprètes reste une fonctionnalité future.
+Voir le [contrat API](../api/languages.md) et le [modèle partagé](../domain/language-variants.md). Aucun moteur d’appariement, import, modèle dialectal ou déploiement automatique n’est ajouté.
 
 
-## Normalisation du référentiel
+## Présentation des détails
 
-V10 conserve les variantes existantes et ajoute langues de base et régions. Le menu et la liste actuels restent utilisables : `/api/languages` continue de retourner les variantes, et les anciens formulaires restent compatibles. Une création sans parent explicite reçoit une langue de base propre ; une édition des traductions ne change pas son association.
-
-La PR suivante ajoutera les trois vues de gestion et le filtre d’état effectif. Une variante active dont le parent est inactif reste indisponible pour une nouvelle sélection. Voir le [modèle partagé](../domain/language-variants.md).
-
-Pour cette évolution, V10 est une nouvelle migration appliquée une seule fois au démarrage de l’API ; elle ne modifie pas les anciennes migrations. Sauvegarder avant reconstruction et conserver les volumes. Une ancienne image de l’API ne peut pas utiliser la table renommée : prévoir une restauration cohérente pour un retour à cette version.
+La consultation **Afficher** suit la [convention commune](list-presentation.md#consultation-dans-des-champs-en-lecture-seule) : labels au-dessus de champs encadrés en lecture seule, texte sélectionnable/copiable, aucun contrôle de sauvegarde. Les champs restent focalisables ; Fermer et Échap conservent le comportement de retour du focus. Les états et toutes les informations déjà consultables sont conservés. Les formulaires d’édition et leurs validations ne sont pas modifiés par cette harmonisation.

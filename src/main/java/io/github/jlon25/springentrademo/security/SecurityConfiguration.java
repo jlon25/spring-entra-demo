@@ -57,7 +57,7 @@ public class SecurityConfiguration {
                         .hasAuthority("SCOPE_languages.read")
                         .requestMatchers(HttpMethod.POST, "/api/languages", "/api/language-bases", "/api/geographic-regions")
                         .hasAuthority("SCOPE_languages.write")
-                        .requestMatchers(HttpMethod.PUT, "/api/languages/{id}", "/api/languages/{id}/status", "/api/languages/{id}/association", "/api/language-bases/{id}", "/api/language-bases/{id}/status", "/api/geographic-regions/{id}")
+                        .requestMatchers(HttpMethod.PUT, "/api/languages/{id}/status", "/api/languages/{id}/association", "/api/language-bases/{id}", "/api/language-bases/{id}/status", "/api/geographic-regions/{id}")
                         .hasAuthority("SCOPE_languages.write")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))

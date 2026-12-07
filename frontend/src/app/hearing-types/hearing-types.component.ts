@@ -1,3 +1,4 @@
+import { ListIconComponent } from '../shared/list-icon.component';
 import {
   afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef,
   inject, Injector, OnInit, signal, ViewChild
@@ -33,7 +34,7 @@ function integer(minimum: number): ValidatorFn {
 
 @Component({
   selector: 'app-hearing-types',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ListIconComponent],
   templateUrl: './hearing-types.component.html',
   styleUrl: './hearing-types.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -89,6 +90,19 @@ export class HearingTypesComponent implements OnInit {
     defenderRequired: new FormControl(false, { nonNullable: true })
   });
 
+  readonly viewing = signal<HearingType | null>(null);
+  @ViewChild('viewDialog') private viewDialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('viewTitle') private viewTitle?: ElementRef<HTMLHeadingElement>;
+  private viewTrigger: HTMLElement | null = null;
+  view(type: HearingType, event?: Event): void {
+    if (!this.auth.hasScope('hearing-types.read') || this.viewing() || this.editor() || this.deletion() || this.stateChange() || this.loading()) return;
+    this.viewTrigger = this.activeElement(event); this.viewing.set(type);
+    afterNextRender(() => { this.viewDialog?.nativeElement.showModal(); this.viewTitle?.nativeElement.focus(); }, { injector: this.injector });
+  }
+  closeView(event?: Event): void {
+    event?.preventDefault(); this.viewDialog?.nativeElement.close(); this.viewing.set(null);
+    this.restoreFocus(this.viewTrigger); this.viewTrigger = null;
+  }
   ngOnInit(): void { this.load(); }
 
   load(): void {
@@ -116,7 +130,7 @@ export class HearingTypesComponent implements OnInit {
   }
 
   selectFilter(active: boolean): void {
-    if (this.saving() || this.reloading() || this.deleting() || this.changingStatus()
+    if (this.viewing() || this.saving() || this.reloading() || this.deleting() || this.changingStatus()
         || this.editor() || this.deletion() || this.stateChange() || active === this.activeFilter()) return;
     this.activeFilter.set(active);
     this.clearFeedback();
@@ -124,7 +138,7 @@ export class HearingTypesComponent implements OnInit {
   }
 
   create(event?: Event): void {
-    if (this.changingStatus() || this.stateChange() !== null || !this.auth.hasScope('hearing-types.write') || this.saving() || this.reloading() || this.loading() || this.deleting() || this.deletion() !== null) return;
+    if (this.viewing() || this.changingStatus() || this.stateChange() !== null || !this.auth.hasScope('hearing-types.write') || this.saving() || this.reloading() || this.loading() || this.deleting() || this.deletion() !== null) return;
     this.editorTrigger = this.activeElement(event);
     this.clearFeedback();
     this.editor.set({ id: null, version: null });
@@ -133,7 +147,7 @@ export class HearingTypesComponent implements OnInit {
   }
 
   edit(type: HearingType, event?: Event): void {
-    if (this.changingStatus() || this.stateChange() !== null || !this.auth.hasScope('hearing-types.write') || this.saving() || this.reloading() || this.deleting() || this.deletion() !== null) return;
+    if (this.viewing() || this.changingStatus() || this.stateChange() !== null || !this.auth.hasScope('hearing-types.write') || this.saving() || this.reloading() || this.deleting() || this.deletion() !== null) return;
     this.editorTrigger = this.activeElement(event);
     this.clearFeedback();
     this.setEditor(type);
@@ -141,14 +155,14 @@ export class HearingTypesComponent implements OnInit {
   }
 
   cancel(): void {
-    if (this.changingStatus() || this.stateChange() !== null || this.saving() || this.reloading() || this.deleting() || this.deletion() !== null) return;
+    if (this.viewing() || this.changingStatus() || this.stateChange() !== null || this.saving() || this.reloading() || this.deleting() || this.deletion() !== null) return;
     this.closeEditor();
     this.clearFeedback();
   }
 
   save(): void {
     const editor = this.editor();
-    if (this.changingStatus() || this.stateChange() !== null || !editor || !this.auth.hasScope('hearing-types.write') || this.saving() || this.reloading() || this.loading() || this.conflict() || this.deleting() || this.deletion() !== null) return;
+    if (this.viewing() || this.changingStatus() || this.stateChange() !== null || !editor || !this.auth.hasScope('hearing-types.write') || this.saving() || this.reloading() || this.loading() || this.conflict() || this.deleting() || this.deletion() !== null) return;
     this.errorMessage.set(null);
     this.serverErrors.set({});
     this.statusMessage.set(null);
@@ -197,7 +211,7 @@ export class HearingTypesComponent implements OnInit {
 
   reloadVersion(): void {
     const editor = this.editor();
-    if (this.changingStatus() || this.stateChange() !== null || !editor?.id || this.saving() || this.reloading() || this.deleting() || this.deletion() !== null) return;
+    if (this.viewing() || this.changingStatus() || this.stateChange() !== null || !editor?.id || this.saving() || this.reloading() || this.deleting() || this.deletion() !== null) return;
     this.reloading.set(true);
     this.errorMessage.set(null);
     this.api.get(editor.id).pipe(
@@ -218,7 +232,7 @@ export class HearingTypesComponent implements OnInit {
   }
 
   requestDeletion(type: HearingType, event?: Event): void {
-    if (this.changingStatus() || this.stateChange() !== null || !this.auth.hasScope('hearing-types.write') || this.deleting() || this.deletion()
+    if (this.viewing() || this.changingStatus() || this.stateChange() !== null || !this.auth.hasScope('hearing-types.write') || this.deleting() || this.deletion()
         || this.saving() || this.reloading() || this.loading()) return;
     this.deletionTrigger = this.activeElement(event);
     this.deleteErrorMessage.set(null);
@@ -240,7 +254,7 @@ export class HearingTypesComponent implements OnInit {
 
   confirmDeletion(): void {
     const target = this.deletion();
-    if (this.changingStatus() || this.stateChange() !== null || !target || !this.auth.hasScope('hearing-types.write') || this.deleting()
+    if (this.viewing() || this.changingStatus() || this.stateChange() !== null || !target || !this.auth.hasScope('hearing-types.write') || this.deleting()
         || this.deleteBlocked() || this.saving() || this.reloading() || this.loading()) return;
     this.deleting.set(true);
     this.deleteErrorMessage.set(null);
@@ -276,7 +290,7 @@ export class HearingTypesComponent implements OnInit {
   }
 
   requestStatusChange(type: HearingType, event?: Event): void {
-    if (!this.auth.hasScope('hearing-types.write') || this.changingStatus() || this.stateChange()
+    if (this.viewing() || !this.auth.hasScope('hearing-types.write') || this.changingStatus() || this.stateChange()
         || this.saving() || this.reloading() || this.loading() || this.deleting() || this.deletion() || this.editor()) return;
     this.stateTrigger = this.activeElement(event);
     this.stateErrorMessage.set(null);
@@ -290,7 +304,7 @@ export class HearingTypesComponent implements OnInit {
   }
 
   cancelStatusChange(): void {
-    if (this.changingStatus()) return;
+    if (this.viewing() || this.changingStatus()) return;
     this.closeStatusChange();
     this.stateErrorMessage.set(null);
     this.stateBlocked.set(false);
@@ -325,7 +339,7 @@ export class HearingTypesComponent implements OnInit {
   }
 
   reloadForStatusChange(): void {
-    if (this.changingStatus()) return;
+    if (this.viewing() || this.changingStatus()) return;
     this.cancelStatusChange();
     this.load();
   }

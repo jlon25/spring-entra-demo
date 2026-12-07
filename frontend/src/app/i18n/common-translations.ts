@@ -1,5 +1,15 @@
 // Local UI messages only. Business data is never translated by this catalogue.
 const fr = {
+  "list.new": "Nouveau",
+  "list.show": "Afficher",
+  "list.showName": "Afficher {label}",
+  "list.filter": "Afficher",
+  "list.state": "État",
+  "list.active": "Actif",
+  "list.inactive": "Inactif",
+  "list.transitions": "Transitions",
+  "list.effectiveState": "État à partir de cette date",
+  "list.close": "Fermer",
   "app.title": "Planification des auditions",
   "app.skip": "Aller au contenu",
   "app.navigation": "Navigation principale",
@@ -37,6 +47,16 @@ const fr = {
 } as const;
 type CommonKey = keyof typeof fr;
 const de = {
+  "list.new": "Neu",
+  "list.show": "Anzeigen",
+  "list.showName": "{label} anzeigen",
+  "list.filter": "Anzeigen",
+  "list.state": "Status",
+  "list.active": "Aktiv",
+  "list.inactive": "Inaktiv",
+  "list.transitions": "Statuswechsel",
+  "list.effectiveState": "Status ab diesem Datum",
+  "list.close": "Schließen",
   "app.title": "Anhörungsplanung",
   "app.skip": "Zum Inhalt",
   "app.navigation": "Hauptnavigation",
@@ -73,6 +93,16 @@ const de = {
   "home.unreachable": "Die API ist nicht erreichbar. Versuchen Sie es später erneut."
 } satisfies Record<CommonKey, string>;
 const it = {
+  "list.new": "Nuovo",
+  "list.show": "Mostra",
+  "list.showName": "Mostra {label}",
+  "list.filter": "Mostra",
+  "list.state": "Stato",
+  "list.active": "Attivo",
+  "list.inactive": "Inattivo",
+  "list.transitions": "Cambiamenti di stato",
+  "list.effectiveState": "Stato a partire da questa data",
+  "list.close": "Chiudi",
   "app.title": "Pianificazione delle audizioni",
   "app.skip": "Vai al contenuto",
   "app.navigation": "Navigazione principale",

@@ -131,7 +131,7 @@ test('provides comfortable touch targets without hiding navigation or row action
       page.getByRole('link', { name: 'Accueil', exact: true }),
       page.getByRole('button', { name: 'Paramètres', exact: true }),
       page.getByRole('button', { name: 'Se déconnecter', exact: true }),
-      page.getByRole('button', { name: 'Nouveau type', exact: true }),
+      page.getByRole('button', { name: 'Nouveau', exact: true }),
       page.getByRole('button', { name: 'Modifier Fictitious touch type', exact: true }),
       page.getByRole('button', { name: 'Supprimer Fictitious touch type', exact: true })
     ]) {

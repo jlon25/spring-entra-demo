@@ -45,18 +45,8 @@ public class LanguageController {
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Language> create(@Valid @RequestBody CreateRequest request) {
-        Language created = repository.create(request.code(), request.languageTag(), request.labels().value(), request.languageId(), request.regionId());
+        Language created = repository.create(request.languageId(), request.regionId());
         return ResponseEntity.created(URI.create("/api/languages/" + created.id())).body(created);
-    }
-
-    @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public Language update(@PathVariable UUID id, @Valid @RequestBody UpdateRequest request) {
-        return repository.update(id, request.languageTag(), request.labels().value(), request.version())
-                .orElseGet(() -> {
-                    if (repository.findById(id).isEmpty()) throw notFound();
-                    throw new ResponseStatusException(HttpStatus.CONFLICT,
-                            "The language was modified. Reload it before saving again.");
-                });
     }
 
     @PutMapping(path = "/{id}/status", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -96,13 +86,6 @@ public class LanguageController {
         }
     }
 
-    public record CreateRequest(@NotBlank @Pattern(regexp = "[A-Z][A-Z0-9_-]{0,31}") String code,
-            @Pattern(regexp = "[a-z]{2,3}") String languageTag,
-            @NotNull @Valid LabelsRequest labels, UUID languageId, UUID regionId) {
-    }
-
-    public record UpdateRequest(@Pattern(regexp = "[a-z]{2,3}") String languageTag,
-            @NotNull @Valid LabelsRequest labels, @NotNull @PositiveOrZero Long version) {
-    }
+    public record CreateRequest(@NotNull UUID languageId, UUID regionId) {}
 }
 

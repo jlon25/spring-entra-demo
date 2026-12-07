@@ -27,7 +27,7 @@ function writeResponse(page: Page, method: 'POST' | 'PUT'): Promise<Response> {
 }
 
 async function createVenue(page: Page, label: string): Promise<Response> {
-  await page.getByRole('button', { name: 'Nouveau lieu', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau', exact: true }).click();
   await page.getByLabel('Libellé', { exact: true }).fill(label);
   const response = writeResponse(page, 'POST');
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
@@ -73,7 +73,7 @@ test('rejects blank and overlong labels locally before any API write', async ({ 
   });
   await login(page);
   await openVenues(page);
-  await page.getByRole('button', { name: 'Nouveau lieu', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau', exact: true }).click();
   const input = page.getByLabel('Libellé', { exact: true });
   for (const value of ['   ', 'x'.repeat(121)]) {
     await input.fill(value);
@@ -156,9 +156,10 @@ async function venueAtDate(page: Page, id: string, onDate: string) {
 }
 
 async function setStatus(page: Page, label: string, active: boolean, date: string): Promise<Response> {
-  await page.getByRole('button', { name: (active ? 'Réactiver ' : 'Désactiver ') + label, exact: true }).click();
+  await page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: label, exact: true }) }).getByRole('button', { name: /^(Désactiver|Activer) / }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
+  await dialog.locator('#venue-status-choice').selectOption(active ? 'active' : 'inactive');
   await dialog.getByLabel('Date d’effet', { exact: true }).fill(date);
   const response = statusResponse(page);
   await dialog.getByRole('button', {
@@ -172,11 +173,11 @@ async function setStatus(page: Page, label: string, active: boolean, date: strin
 
 const copy = {
   de: {
-    heading: 'Anhörungsorte', create: 'Neuer Ort', label: 'Bezeichnung',
+    heading: 'Anhörungsorte', create: 'Neu', label: 'Bezeichnung',
     date: 'Wirksamkeitsdatum', cancel: 'Abbrechen'
   },
   it: {
-    heading: 'Luoghi di audizione', create: 'Nuovo luogo', label: 'Denominazione',
+    heading: 'Luoghi di audizione', create: 'Nuovo', label: 'Denominazione',
     date: 'Data di decorrenza', cancel: 'Annulla'
   }
 } as const;
@@ -197,10 +198,10 @@ for (const language of ['de', 'it'] as const) {
     const deactivate = page.getByRole('button', {
       name: language === 'de' ? label + ' deaktivieren' : 'Disattiva ' + label, exact: true
     });
-    const reactivate = page.getByRole('button', {
-      name: language === 'de' ? label + ' reaktivieren' : 'Riattiva ' + label, exact: true
+    const show = page.getByRole('button', {
+      name: language === 'de' ? label + ' anzeigen' : 'Mostra ' + label, exact: true
     });
-    const actions = [edit, deactivate, reactivate];
+    const actions = [show, edit, deactivate];
     for (const control of [...actions, page.getByRole('button', { name: copy[language].create, exact: true })]) {
       await control.scrollIntoViewIfNeeded();
       const box = await control.boundingBox();
@@ -243,7 +244,7 @@ for (const language of ['de', 'it'] as const) {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(edit).toBeFocused();
-    for (const action of [deactivate, reactivate]) {
+    for (const action of [deactivate]) {
       await page.keyboard.press('Tab');
       await expect(action).toBeFocused();
       await page.keyboard.press('Enter');
@@ -292,11 +293,11 @@ test('confirms a dated deactivation, preserves the venue and reactivates it thro
   expect(disabled.request().postDataJSON()).toEqual({ active: false, effectiveDate: today, version: 0 });
   expect((await disabled.json()).active).toBe(false);
   await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeHidden();
-  await page.getByRole('button', { name: 'Inactifs', exact: true }).click();
+  await page.locator('#venue-filter').selectOption('inactive');
   await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
   await page.reload();
   // The filter may reset to active on reload; the stored venue is still present.
-  await page.getByRole('button', { name: 'Inactifs', exact: true }).click();
+  await page.locator('#venue-filter').selectOption('inactive');
   await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
   const enabled = await setStatus(page, label, true, today);
   expect(enabled.request().postDataJSON()).toEqual({ active: true, effectiveDate: today, version: 1 });
@@ -305,7 +306,7 @@ test('confirms a dated deactivation, preserves the venue and reactivates it thro
   expect(current.active).toBe(true);
   expect(current.statusChanges).toEqual([{ effectiveDate: today, active: true }]);
   await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeHidden();
-  await page.getByRole('button', { name: 'Actifs', exact: true }).click();
+  await page.locator('#venue-filter').selectOption('active');
   await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('rowheader', { name: label, exact: true })).toBeVisible();
@@ -392,4 +393,60 @@ test('refuses a stale dated status change and requires reload plus a fresh confi
   } finally {
     await second.close();
   }
+});
+
+test('shows all row details in a read-only dialog and returns keyboard focus', async ({ page }) => {
+  let writes = 0;
+  page.on('request', request => {
+    if (request.method() !== 'GET' && new URL(request.url()).pathname.startsWith('/api/')) writes++;
+  });
+  await login(page);
+  await openVenues(page);
+  await expect(page.getByRole('columnheader', { name: 'État', exact: true })).toHaveCount(0);
+  await expect(page.getByText('L’état affiché correspond au jour courant en Suisse (Europe/Zurich).', { exact: true })).toHaveCount(0);
+  for (const width of [1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const language of ['fr', 'de', 'it'] as const) {
+      await page.locator('#language').selectOption(language);
+      const actions = page.locator('tbody tr').first().getByRole('button');
+      await expect(actions).toHaveCount(3);
+      await expect(actions.first()).toHaveAccessibleName(({ fr: /^Afficher /, de: / anzeigen$/, it: /^Mostra / }[language]));
+      const boxes = await Promise.all((await actions.all()).map(action => action.boundingBox()));
+      expect(boxes.every(box => box && Math.abs(box.y - boxes[0]!.y) <= 1), `${width}px ${language}: ${JSON.stringify(boxes)}`).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+    }
+  }
+  await page.locator('#language').selectOption('fr');
+  const show = page.getByRole('button', { name: /^Afficher / }).first();
+  await expect(show).toBeVisible();
+  await show.focus(); await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const fields = dialog.locator('input, textarea');
+  expect(await fields.count()).toBeGreaterThanOrEqual(2);
+  for (const field of await fields.all()) {
+    await expect(field).toHaveAttribute('readonly', '');
+    await expect(field).toBeEnabled();
+    await expect(field).toHaveAccessibleName(/.+/);
+    expect(await field.inputValue()).not.toBe('');
+  }
+  await expect(dialog.locator('select, button[type="submit"]')).toHaveCount(0);
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport();
+  await expect(fields.first()).toBeInViewport();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button', { name: 'Fermer', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape'); await expect(show).toBeFocused();
+  await show.click();
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(fields.first()).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button', { name: 'Fermer', exact: true })).toBeFocused();
+  for (let index = 0; index <= await fields.count(); index++) {
+    await page.keyboard.press('Tab');
+    expect(await dialog.evaluate(element => element.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press('Escape'); await expect(show).toBeFocused();
+  expect(writes).toBe(0);
 });

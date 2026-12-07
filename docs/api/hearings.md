@@ -113,3 +113,8 @@ Cette précision remplace les passages antérieurs présentant la liste ou la fo
 La future propriété `personLanguageId` référencera l’UUID d’une **variante linguistique** : langue de base obligatoire et région facultative, via une association possédant son propre identifiant. Elle ne sera pas un couple libre de deux identifiants. Les 86 UUID actuels sont conservés lors de la normalisation ; voir la [décision sur les variantes](../domain/language-variants.md) et le [contrat du référentiel](languages.md).
 
 La création d’une audition ou un changement de variante devra exiger une variante active dont la langue de base est active. Les références historiques restent lisibles après désactivation, sans substitution automatique. Les API et tables d’auditions ne sont toujours pas implémentées dans cette tranche.
+
+
+### Affichage des associations linguistiques — révision de la PR #40
+
+Le futur champ personLanguageId conserve l’UUID de l’association langue–région. Son libellé sera composé depuis les traductions de la langue et de la région facultative, sans saisie libre sur l’association. Modifier une traduction de référence actualise l’affichage sans changer les identifiants ni les liens des auditions. Cette précision ne crée aucune API ni migration d’auditions.

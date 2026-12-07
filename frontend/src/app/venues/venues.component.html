@@ -1,16 +1,17 @@
 <section class="panel">
   <h1 #listTitle tabindex="-1">{{ i18n.t('venue.title') }}</h1>
   <p>{{ i18n.t('venue.intro') }}</p>
-  @if (auth.hasScope('hearing-venues.write')) {
-    <button type="button" (click)="create($event)" [disabled]="loading() || editor() !== null || statusEditor() !== null">{{ i18n.t('venue.new') }}</button>
-  } @else { <p>{{ i18n.t('venue.readonly') }}</p> }
-  <div class="filters" role="group" [attr.aria-label]="i18n.t('venue.filter')">
-    <button type="button" [attr.aria-pressed]="activeFilter()" (click)="setFilter(true)"
-      [disabled]="loading() || editor() !== null || statusEditor() !== null">{{ i18n.t('venue.active') }}</button>
-    <button type="button" [attr.aria-pressed]="!activeFilter()" (click)="setFilter(false)"
-      [disabled]="loading() || editor() !== null || statusEditor() !== null">{{ i18n.t('venue.inactive') }}</button>
+  <div class="list-toolbar">
+    <label for="venue-filter">{{ i18n.t('list.filter') }}</label>
+    <select id="venue-filter" [value]="activeFilter() ? 'active' : 'inactive'" (change)="setFilter($any($event.target).value === 'active')"
+      [disabled]="loading() || editor() !== null || statusEditor() !== null || !!viewing()">
+      <option value="active">{{ i18n.t('venue.active') }}</option>
+      <option value="inactive">{{ i18n.t('venue.inactive') }}</option>
+    </select>
+    @if (auth.hasScope('hearing-venues.write')) {
+      <button type="button" (click)="create($event)" [disabled]="loading() || editor() !== null || statusEditor() !== null || !!viewing()">{{ i18n.t('list.new') }}</button>
+    } @else { <p>{{ i18n.t('venue.readonly') }}</p> }
   </div>
-  <p class="help">{{ i18n.t('venue.currentDay') }}</p>
   @if (status()) { <p role="status">{{ status() }}</p> }
   @if (loading()) { <p role="status">{{ i18n.t('venue.loading') }}</p> }
   @else if (loadError()) {
@@ -21,13 +22,12 @@
     <table>
       <caption>{{ i18n.t('venue.caption') }}</caption>
       <thead><tr><th scope="col">{{ i18n.t('venue.label') }}</th>
-        <th scope="col" class="actions">{{ i18n.t(auth.hasScope('hearing-venues.write') ? 'venue.actions' : 'venue.filter') }}</th>
+        <th scope="col" class="detail-column">{{ i18n.t('list.transitions') }}</th><th scope="col" class="actions">{{ i18n.t('venue.actions') }}</th>
       </tr></thead>
       <tbody>
         @for (venue of venues(); track venue.id) {
           <tr><th scope="row">{{ venue.label }}</th>
-            <td class="actions">
-              <span class="venue-state">{{ i18n.t(venue.active ? 'venue.activeState' : 'venue.inactiveState') }}</span>
+            <td class="detail-column">
               @if (scheduledChanges(venue).length > 0) {
                 <ul class="scheduled-changes">
                   @for (change of scheduledChanges(venue); track change.effectiveDate) {
@@ -36,30 +36,23 @@
                   }
                 </ul>
               }
+            </td><td class="actions"><div class="row-actions">
+              @if (auth.hasScope('hearing-venues.read')) { <button type="button" class="row-action" (click)="view(venue, $event)" [disabled]="editor() !== null || statusEditor() !== null || !!viewing()" [attr.aria-label]="i18n.t('list.showName', {label: venue.label})"><app-list-icon name="eye"/><span class="action-label">{{ i18n.t('list.show') }}</span></button> }
               @if (auth.hasScope('hearing-venues.write')) {
-                <div class="row-actions">
                   <button type="button" class="row-action" (click)="edit(venue, $event)"
-                    [disabled]="editor() !== null || statusEditor() !== null" [attr.aria-label]="i18n.t('venue.editName', { label: venue.label })"
+                    [disabled]="editor() !== null || statusEditor() !== null || !!viewing()" [attr.aria-label]="i18n.t('venue.editName', { label: venue.label })"
                     [title]="i18n.t('venue.editName', { label: venue.label })">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m16 3 5 5-12 12-6 1 1-6Z M14 5l5 5" /></svg>
+                    <app-list-icon name="edit"/>
                     <span class="action-label">{{ i18n.t('venue.edit') }}</span>
                   </button>
-                  <button type="button" class="row-action" (click)="requestStatus(venue, false, $event)"
-                    [disabled]="editor() !== null || statusEditor() !== null"
-                    [attr.aria-label]="i18n.t('venue.deactivateName', { label: venue.label })"
-                    [title]="i18n.t('venue.deactivateName', { label: venue.label })">
-                    <svg class="status-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="3" width="5" height="18" rx="1" /><rect x="14" y="3" width="5" height="18" rx="1" /></svg>
-                    <span class="action-label">{{ i18n.t('venue.deactivate') }}</span>
+                  <button type="button" class="row-action" (click)="requestStatus(venue, !venue.active, $event)"
+                    [disabled]="editor() !== null || statusEditor() !== null || !!viewing()"
+                    [attr.aria-label]="i18n.t(venue.active ? 'venue.deactivateName' : 'venue.reactivateName', { label: venue.label })">
+                    <app-list-icon [name]="venue.active ? 'pause' : 'play'"/>
+                    <span class="action-label">{{ i18n.t(venue.active ? 'venue.deactivate' : 'venue.reactivate') }}</span>
                   </button>
-                  <button type="button" class="row-action" (click)="requestStatus(venue, true, $event)"
-                    [disabled]="editor() !== null || statusEditor() !== null"
-                    [attr.aria-label]="i18n.t('venue.reactivateName', { label: venue.label })"
-                    [title]="i18n.t('venue.reactivateName', { label: venue.label })">
-                    <svg class="status-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 3 21 12 5 21Z" /></svg>
-                    <span class="action-label">{{ i18n.t('venue.reactivate') }}</span>
-                  </button>
-                </div>
               }
+                </div>
             </td>
           </tr>
         }
@@ -97,6 +90,10 @@
     <p>{{ i18n.t('venue.scheduleHelp') }}</p>
     @if (statusError()) { <p #statusSummary role="alert" tabindex="-1">{{ statusError() }}</p> }
     <form [formGroup]="statusForm" (ngSubmit)="confirmStatus()" novalidate>
+      <label for="venue-status-choice">{{ i18n.t('list.effectiveState') }}</label>
+      <select id="venue-status-choice" [value]="target.active ? 'active' : 'inactive'" (change)="chooseStatus($event)" [disabled]="statusSaving() || statusReloading()">
+        <option value="active">{{ i18n.t('venue.activeState') }}</option><option value="inactive">{{ i18n.t('venue.inactiveState') }}</option>
+      </select>
       <label for="venue-status-date">{{ i18n.t('venue.effectiveDate') }}</label>
       <input id="venue-status-date" type="date" formControlName="effectiveDate" [min]="today()"
         [readOnly]="statusSaving() || statusReloading()" aria-describedby="venue-date-help"
@@ -120,5 +117,27 @@
         <button type="submit" [disabled]="statusSaving() || statusReloading() || statusBlocked()">{{ i18n.t(statusSaving() ? 'venue.saving' : target.active ? 'venue.reactivateConfirm' : 'venue.deactivateConfirm') }}</button>
       </div>
     </form>
+  </dialog>
+}
+
+@if (viewing(); as venue) {
+  <dialog #viewDialog aria-labelledby="venue-view-title" (cancel)="closeView($event)" (keydown)="trapDialogFocus($event)">
+    <h2 #viewTitle id="venue-view-title" tabindex="-1">{{ i18n.t('list.show') }} — {{ venue.label }}</h2>
+    <div class="readonly-fields">
+<div class="readonly-field"><label for="venue-view-label">{{ i18n.t('venue.label') }}</label>
+      <textarea id="venue-view-label" rows="1" readonly [value]="venue.label"></textarea></div>
+<div class="readonly-field"><label for="venue-view-state">{{ i18n.t('list.state') }}</label>
+      <input id="venue-view-state" type="text" readonly [value]="i18n.t(venue.active ? 'venue.activeState' : 'venue.inactiveState')"></div>
+    </div>
+    <h3>{{ i18n.t('venue.timeline') }}</h3>
+    <div class="readonly-fields">@for (change of venue.statusChanges; track change.effectiveDate; let index = $index) {
+      <div class="readonly-transition">
+        <div class="readonly-field"><label [for]="'venue-view-date-' + index">{{ i18n.t('venue.effectiveDate') }}</label>
+          <input [id]="'venue-view-date-' + index" type="text" readonly [value]="change.effectiveDate"></div>
+        <div class="readonly-field"><label [for]="'venue-view-transition-state-' + index">{{ i18n.t('list.state') }}</label>
+          <input [id]="'venue-view-transition-state-' + index" type="text" readonly [value]="i18n.t(change.active ? 'venue.activeState' : 'venue.inactiveState')"></div>
+      </div>
+    }</div>
+    <button #viewClose type="button" (click)="closeView()">{{ i18n.t('list.close') }}</button>
   </dialog>
 }

@@ -1,5 +1,7 @@
 # Gérer les lieux d’audition
 
+La présentation suit le [guide commun des listes](list-presentation.md) : barre **Afficher — filtre actifs/inactifs — Nouveau**, colonnes distinctes pour libellé, programmations et actions, sans colonne État, boutons légers avec icônes. Sur écran large, la largeur de la colonne Actions s’adapte au contenu des trois commandes pour les aligner ; sa largeur mobile reste adaptée aux icônes. **Afficher** consulte le lieu sans écriture ; **Modifier** et l’action de statut exigent le droit d’écriture. Aucune suppression n’est ajoutée.
+
 ## Première version
 
 Le sous-menu **Paramètres → Lieu d’audition** ouvre le référentiel des lieux d’audition. L’utilisateur a choisi une première version limitée au **libellé** : aucune adresse, carte ou donnée de réservation n’est demandée.
@@ -52,7 +54,7 @@ La sélection d’un lieu dans une audition sera développée séparément. Il n
 
 La liste affiche les **Actifs** par défaut, selon le jour courant en Suisse (Europe/Zurich). Le filtre **Inactifs** retrouve les lieux fermés aujourd’hui. Un lieu dont la désactivation est prévue dans le futur reste actif jusqu’à cette date.
 
-1. Créer un lieu fictif puis sélectionner **Désactiver** (pause) ou **Réactiver** (lecture). Les deux actions restent disponibles pour programmer une fermeture puis une réouverture, même avant la fermeture.
+1. Créer un lieu fictif puis sélectionner l’action de statut proposée selon son état courant : **Désactiver** (pause) ou **Activer** (triangle). Dans la modale, choisir l’état à appliquer et sa date ; il reste possible de programmer une fermeture puis une réouverture sans attendre la fermeture.
 2. Choisir la date d’effet : aujourd’hui ou une date future. La date est inclusive ; aucun changement rétroactif n’est proposé.
 3. Vérifier les changements déjà enregistrés dans la modale. Confirmer ou annuler ; Échap annule et restitue le focus au bouton. Les doubles soumissions sont bloquées.
 4. Après une désactivation prenant effet aujourd’hui, retrouver le lieu dans Inactifs. Le réactiver aujourd’hui remplace l’état de cette journée et le fait revenir dans Actifs.
@@ -78,3 +80,8 @@ Le sous-menu est fermé par défaut. Un clic, Entrée ou Espace sur Paramètres 
 | Lieu d’audition | Anhörungsort | Luogo di audizione |
 
 Le bouton **Paramètres** associe une roue dentée au texte traduit ; l’icône est décorative pour les lecteurs d’écran, qui annoncent le libellé du bouton.
+
+
+## Présentation des détails
+
+La consultation **Afficher** suit la [convention commune](list-presentation.md#consultation-dans-des-champs-en-lecture-seule) : labels au-dessus de champs encadrés en lecture seule, texte sélectionnable/copiable, aucun contrôle de sauvegarde. Les champs restent focalisables ; Fermer et Échap conservent le comportement de retour du focus. Les états et toutes les informations déjà consultables sont conservés. Les formulaires d’édition et leurs validations ne sont pas modifiés par cette harmonisation.

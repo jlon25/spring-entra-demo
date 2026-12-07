@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 @Profile("postgres")
 public class LanguageRepository {
-    private static final String COLUMNS = "v.id, v.code, v.language_tag, v.label_de, v.label_fr, v.label_it, v.version, v.language_id, v.region_id, v.active, (v.active AND b.active) AS effective_active";
+    private static final String COLUMNS = "v.id, v.code, v.language_tag, b.label_de || CASE WHEN r.id IS NULL THEN '' ELSE ' (' || r.label_de || ')' END AS label_de, b.label_fr || CASE WHEN r.id IS NULL THEN '' ELSE ' (' || r.label_fr || ')' END AS label_fr, b.label_it || CASE WHEN r.id IS NULL THEN '' ELSE ' (' || r.label_it || ')' END AS label_it, v.version, v.language_id, v.region_id, v.active, (v.active AND b.active) AS effective_active";
     private static final RowMapper<Language> MAPPER = (rs, row) -> new Language(
             rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("language_tag"),
             new Language.Labels(rs.getString("label_de"), rs.getString("label_fr"), rs.getString("label_it")),
@@ -25,42 +25,28 @@ public class LanguageRepository {
     }
 
     public List<Language> findAll() {
-        return jdbc.sql("SELECT " + COLUMNS + " FROM language_variant v JOIN language_base b ON b.id = v.language_id ORDER BY v.code, v.id").query(MAPPER).list();
+        return jdbc.sql("SELECT " + COLUMNS + " FROM language_variant v JOIN language_base b ON b.id = v.language_id LEFT JOIN geographic_region r ON r.id = v.region_id ORDER BY v.code, v.id").query(MAPPER).list();
     }
 
     public Optional<Language> findById(UUID id) {
-        return jdbc.sql("SELECT " + COLUMNS + " FROM language_variant v JOIN language_base b ON b.id = v.language_id WHERE v.id = :id")
+        return jdbc.sql("SELECT " + COLUMNS + " FROM language_variant v JOIN language_base b ON b.id = v.language_id LEFT JOIN geographic_region r ON r.id = v.region_id WHERE v.id = :id")
                 .param("id", id).query(MAPPER).optional();
     }
 
     @org.springframework.transaction.annotation.Transactional
-    public Language create(String code, String languageTag, Language.Labels labels, UUID languageId, UUID regionId) {
+    public Language create(UUID languageId, UUID regionId) {
         UUID id = UUID.randomUUID();
-        if (languageId == null) {
-            languageId = UUID.randomUUID();
-            jdbc.sql("INSERT INTO language_base (id, code, label_de, label_fr, label_it) VALUES (:id, :code, :de, :fr, :it)")
-                    .param("id", languageId).param("code", "C" + id.toString().replace("-", "").toUpperCase(java.util.Locale.ROOT))
-                    .param("de", labels.de()).param("fr", labels.fr()).param("it", labels.it()).update();
-        }
+        String code = "L" + new java.math.BigInteger(id.toString().replace("-", ""), 16)
+                .toString(32).toUpperCase(java.util.Locale.ROOT);
         requireActiveParent(languageId);
+        // Legacy label columns remain a creation snapshot; reads always compose current references.
         jdbc.sql("""
-                INSERT INTO language_variant (id, code, language_tag, label_de, label_fr, label_it, language_id, region_id)
-                VALUES (:id, :code, :tag, :de, :fr, :it, :parent, :region)
-                """).param("id", id).param("code", code).param("tag", languageTag)
-                .param("de", labels.de()).param("fr", labels.fr()).param("it", labels.it())
+                INSERT INTO language_variant (id, code, label_de, label_fr, label_it, language_id, region_id)
+                SELECT :id, :code, b.label_de, b.label_fr, b.label_it, b.id, :region
+                FROM language_base b WHERE b.id = :parent
+                """).param("id", id).param("code", code)
                 .param("parent", languageId).param("region", regionId).update();
         return findById(id).orElseThrow();
-    }
-
-    @org.springframework.transaction.annotation.Transactional
-    public Optional<Language> update(UUID id, String languageTag, Language.Labels labels, long version) {
-        int changed = jdbc.sql("""
-                UPDATE language_variant SET language_tag = :tag, label_de = :de, label_fr = :fr,
-                    label_it = :it, version = version + 1
-                WHERE id = :id AND version = :version
-                """).param("id", id).param("tag", languageTag).param("de", labels.de()).param("fr", labels.fr())
-                .param("it", labels.it()).param("version", version).update();
-        return changed == 0 ? Optional.empty() : findById(id);
     }
 
     @org.springframework.transaction.annotation.Transactional
