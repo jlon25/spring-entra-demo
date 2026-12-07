@@ -55,6 +55,14 @@ Le backend reste l’autorité pour l’authentification, les autorisations et l
 
 Consultées le 26 novembre 2026 : [MDN, Responsive web design](https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout/Responsive_Design) pour les mises en page fluides et points de rupture liés au contenu ; [W3C WCAG 2.2, Reflow 1.4.10](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) pour le reflow à 320 pixels CSS et l’exception limitée aux contenus bidimensionnels ; [Target Size 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) pour les dimensions et espacements des cibles. Ces références guident les vérifications ; leur citation ne constitue pas une certification de conformité.
 
+
+### Convention commune des listes
+
+Appliquer le [guide de présentation des listes](../frontend/list-presentation.md) pour les pages existantes et futures : barre Afficher/filtre/Nouveau, colonnes de données distinctes, boutons de ligne compacts à contour avec icônes communes et libellés Afficher/Modifier/Supprimer/Activer/Désactiver selon les capacités autorisées. Ne pas réintroduire de suppression sur un référentiel qui l’interdit.
+
+Réutiliser les styles et icônes partagés ; conserver la police globale et son héritage sur les contrôles natifs. Sur desktop, associer texte et icône ; sur mobile, préserver les noms accessibles et cibles tactiles, avec consultation des informations résumées via Afficher. Représenter les onglets avec une sélection visuelle dédiée et la navigation clavier tablist/tab/tabpanel, sans les confondre avec des boutons d’action. Ne pas installer une bibliothèque graphique pour un simple alignement visuel.
+
+
 ## 5. Livrables et critères de fin
 
 Livrer uniquement les fichiers frontend autorisés, leurs tests et la documentation nécessaire, avec commandes de build, lancement et vérification. Les contrats, états d’interface, accessibilité et implications d’authentification sont explicités. Livrer les preuves responsive des écrans concernés (largeurs, reflow, clavier, tactile, débordements) et les limites de navigateurs ou d’appareils non vérifiés. Les contrôles pertinents ont été réellement exécutés ou leur impossibilité est rapportée. La cohérence de toute l’implémentation frontend est revue par ce spécialiste ; ses propres contributions ont une revue indépendante. Les dépendances et changements de contrats sont validés avec les rôles concernés. Dans cette préparation, seule la fiche est livrée : aucune application Angular, version de framework, dépendance ou configuration native d’agent n’est installée.

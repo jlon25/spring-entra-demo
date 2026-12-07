@@ -1,5 +1,7 @@
 # Gérer les types d’audition dans Angular
 
+La barre **Afficher — filtre — Nouveau**, les actions **Afficher/Modifier/Supprimer/Activer/Désactiver** et le responsive suivent le [guide commun des listes](list-presentation.md). Afficher ouvre une consultation en lecture seule, accessible aussi sans droit d’écriture.
+
 ## Portée et prérequis
 
 Cette tranche ajoute le référentiel des types : consultation, création et modification du libellé, de la durée, de la pause minimale et de la règle de défenseur. Suppression explicite incluse ; pas de dossiers, auditions, disponibilités ou moteur de planification. Le [contrat HTTP](../api/hearing-types.md) et les migrations V1/V2 existants sont conservés ; V3 accorde le droit SQL de suppression ; V4 ajoute l’état actif, initialement vrai pour tous les types déjà présents. Aucune nouvelle dépendance.
@@ -19,7 +21,7 @@ Conserver `.env`, les comptes, les données et les volumes. Aucun nouveau param�
 ## Parcours de vérification
 
 1. Ouvrir « Types d’audition » dans la navigation, ou `/types-audition`. La liste est vide tant qu’aucun type n’a été enregistré ; elle peut déjà contenir les données fictives des essais PowerShell.
-2. Cliquer sur « Nouveau type ». Renseigner un libellé fictif, une durée entière strictement positive, une pause entière positive ou nulle, et cocher ou non « Défenseur requis ». Cliquer sur « Enregistrer ».
+2. Cliquer sur « Nouveau ». Renseigner un libellé fictif, une durée entière strictement positive, une pause entière positive ou nulle, et cocher ou non « Défenseur requis ». Cliquer sur « Enregistrer ».
 3. Vérifier le type dans la liste, puis le modifier. Une pause de zéro doit être acceptée. Durée nulle, pause négative ou valeur décimale doivent être refusées.
 4. Recharger le navigateur sans se reconnecter : tant que la session est valide, la liste est rechargée à la même adresse : les données doivent être retrouvées dans PostgreSQL.
 5. Pour un conflit, ouvrir la même fiche dans deux onglets, avec une session valide dans chaque onglet (stockage de session séparé). Enregistrer une première modification, puis essayer d’enregistrer l’autre ancienne version. Le second enregistrement doit être refusé sans écraser la première modification.
@@ -47,7 +49,7 @@ La réussite CI ne vaut pas une validation sur la VM personnelle. Aucun changeme
 
 ## Filtrer, désactiver et réactiver
 
-À chaque ouverture de l’écran, le filtre **État des types** affiche **Actifs** par défaut. **Inactifs** est l’autre choix ; aucune vue « Tous » n’est proposée. Le serveur filtre les lignes. Les réponses d’une ancienne demande de liste ne doivent pas remplacer une sélection plus récente.
+À chaque ouverture de l’écran, le filtre **Afficher** affiche **Actifs** par défaut. **Inactifs** est l’autre choix ; aucune vue « Tous » n’est proposée. Le serveur filtre les lignes. Les réponses d’une ancienne demande de liste ne doivent pas remplacer une sélection plus récente.
 
 1. Créer un type fictif : il est actif. Une création depuis la vue des inactifs revient à la vue des actifs pour montrer le nouveau type.
 2. Dans **Actifs**, choisir **Désactiver** puis lire et confirmer les conséquences dans la modale. Annuler ou Échap n’écrit rien.
@@ -78,15 +80,15 @@ Pour cette mise à jour, reconstruire les quatre services avec les commandes ci-
 
 Une session valide est restaurée depuis le stockage de l’onglet au rechargement, sans prolonger sa date d’expiration. Les types sont relus depuis PostgreSQL ; les brouillons non enregistrés et les confirmations de suppression ne sont pas persistés. Après expiration, déconnexion ou refus401 de l’API, une nouvelle connexion reste nécessaire.
 
-Sur écran de plus de 40 rem (640 pixels CSS avec la taille de police par défaut), le tableau affiche toutes les colonnes et les boutons avec icône et texte, afin d’associer chaque symbole à son action. À 40 rem ou moins, la liste affiche uniquement le libellé et les actions autorisées : crayon pour modifier, poubelle pour supprimer, et action d’activation ou désactivation. Ces actions restent nommées pour les lecteurs d’écran et peuvent se répartir sur plusieurs lignes. Les colonnes Durée, Pause et Défenseur sont masquées dans cette présentation mobile, sans suppression de données. Les boutons gardent des noms accessibles complets (« Modifier [libellé] », « Supprimer [libellé] »), des cibles d’au moins 44 × 44 pixels CSS et un espacement de 8 pixels ; les icônes sont décoratives pour les lecteurs d’écran.
+Sur écran de plus de 40 rem (640 pixels CSS avec la taille de police par défaut), le tableau affiche toutes les colonnes et les boutons avec icône et texte, afin d’associer chaque symbole à son action. À 40 rem ou moins, la liste affiche uniquement le libellé et les actions autorisées : œil pour afficher, crayon pour modifier, poubelle pour supprimer, et action d’activation ou désactivation. Ces actions restent nommées pour les lecteurs d’écran et peuvent se répartir sur plusieurs lignes. Les colonnes Durée, Pause et Défenseur sont masquées dans cette présentation mobile, sans suppression de données. Les boutons gardent des noms accessibles complets (« Modifier [libellé] », « Supprimer [libellé] »), des cibles d’au moins 44 × 44 pixels CSS et un espacement de 8 pixels ; les icônes sont décoratives pour les lecteurs d’écran.
 
-Les valeurs restent dans le formulaire modal d’édition pour les comptes ayant le droit d’écriture. Un compte en lecture seule conserve uniquement le libellé dans la liste mobile ; agrandir la fenêtre permet de consulter les autres colonnes, sans lui accorder de droit d’édition. Aucun sélecteur de colonnes ni nouvelle permission n’est ajouté. Les contrôles clavier, la confirmation explicite de suppression et le contrôle des modifications concurrentes sont conservés.
+Les valeurs restent dans le formulaire modal d’édition pour les comptes ayant le droit d’écriture. Un compte en lecture seule consulte les autres informations via Afficher, y compris sur mobile, sans droit d’édition. Aucun sélecteur de colonnes ni nouvelle permission n’est ajouté. Les contrôles clavier, la confirmation explicite de suppression et le contrôle des modifications concurrentes sont conservés.
 
-Vérifier à 320 et 390 pixels CSS : libellés longs lisibles, deux icônes identifiables sans défilement horizontal de la liste, ouverture des modales et retour du focus après annulation. Vérifier aussi à 768 pixels et sur bureau le retour de toutes les colonnes et des textes des actions. Les tests unitaires ne démontrent pas la visibilité CSS ; les dimensions et états responsive doivent être contrôlés dans un navigateur.
+Vérifier à 320 et 390 pixels CSS : libellés longs lisibles, des icônes identifiables sans défilement horizontal de la liste, ouverture des modales et retour du focus après annulation. Vérifier aussi à 768 pixels et sur bureau le retour de toutes les colonnes et des textes des actions. Les tests unitaires ne démontrent pas la visibilité CSS ; les dimensions et états responsive doivent être contrôlés dans un navigateur.
 
 ## Formulaires en fenêtres modales
 
-« Nouveau type », « Modifier » et « Supprimer » ouvrent une fenêtre modale centrée au-dessus de la liste, sans devoir atteindre le bas du tableau. Le navigateur rend l’arrière-plan inactif. Un contrôle explicite de Tab/Maj+Tab boucle entre les contrôles actifs du dialogue pour empêcher le focus de rejoindre la barre d’adresse en fin de parcours, y compris après le focus sur un message d’erreur ou pendant une requête. Le formulaire reçoit le focus sur « Libellé » ; la confirmation de suppression place le focus sur « Annuler la suppression ».
+« Nouveau », « Modifier » et « Supprimer » ouvrent une fenêtre modale centrée au-dessus de la liste, sans devoir atteindre le bas du tableau. Le navigateur rend l’arrière-plan inactif. Un contrôle explicite de Tab/Maj+Tab boucle entre les contrôles actifs du dialogue pour empêcher le focus de rejoindre la barre d’adresse en fin de parcours, y compris après le focus sur un message d’erreur ou pendant une requête. Le formulaire reçoit le focus sur « Libellé » ; la confirmation de suppression place le focus sur « Annuler la suppression ».
 
 « Annuler » ou Échap ferme le dialogue sans écriture et rend le focus au bouton déclencheur ; si celui-ci a disparu ou est désactivé, le titre de la liste sert de repli. Cliquer sur le fond ne ferme pas la fenêtre. Pendant un enregistrement, un rechargement de version ou une suppression en cours, la fermeture est bloquée jusqu’à la réponse afin d’éviter un résultat ambigu.
 
