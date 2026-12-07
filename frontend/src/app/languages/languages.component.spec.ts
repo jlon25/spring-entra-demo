@@ -70,6 +70,10 @@ describe('Languages with simulated HTTP responses', () => {
     page.create(); page.open(row, 'edit'); expect(page.editor()).toBeNull();
     page.open(row, 'view'); await fixture.whenStable();
     expect(page.form.disabled).toBe(true);
+    const fields = Array.from(fixture.nativeElement.querySelectorAll('dialog input, dialog textarea')) as (HTMLInputElement | HTMLTextAreaElement)[];
+    expect(fields).toHaveLength(6);
+    expect(fields.every(field => field.readOnly && !field.disabled && !!field.labels?.length)).toBe(true);
+    expect(fields.slice(0, 3).map(field => field.value)).toEqual([row.labels.de, row.labels.fr, row.labels.it]);
     expect(page.form.getRawValue()).toEqual({ code: 'TEST', languageTag: '', ...row.labels });
     page.save(); http.expectNone(request => request.method !== 'GET');
     expect(fixture.nativeElement.querySelector('dialog')?.textContent).toContain('Détails de la langue');

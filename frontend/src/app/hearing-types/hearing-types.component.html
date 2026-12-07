@@ -156,13 +156,18 @@
 @if (viewing(); as type) {
   <dialog #viewDialog class="type-dialog" aria-labelledby="type-view-title" (cancel)="closeView($event)" (keydown)="trapDialogFocus($event)">
     <h2 id="type-view-title">{{ i18n.t('list.show') }} — {{ type.label }}</h2>
-    <dl>
-      <dt>{{ i18n.t('hearing.label') }}</dt><dd>{{ type.label }}</dd>
-      <dt>{{ i18n.t('hearing.duration') }}</dt><dd>{{ type.durationMinutes }}</dd>
-      <dt>{{ i18n.t('hearing.pause') }}</dt><dd>{{ type.pauseMinutes }}</dd>
-      <dt>{{ i18n.t('hearing.defender') }}</dt><dd>{{ i18n.t(type.defenderRequired ? 'hearing.required' : 'hearing.notRequired') }}</dd>
-      <dt>{{ i18n.t('list.state') }}</dt><dd>{{ i18n.t(type.active ? 'hearing.activeTypes' : 'hearing.inactiveTypes') }}</dd>
-    </dl>
+    <div class="readonly-fields">
+<div class="readonly-field"><label for="type-view-label">{{ i18n.t('hearing.label') }}</label>
+      <textarea id="type-view-label" rows="1" readonly [value]="type.label"></textarea></div>
+<div class="readonly-field"><label for="type-view-duration">{{ i18n.t('hearing.duration') }}</label>
+      <input id="type-view-duration" type="text" readonly [value]="type.durationMinutes"></div>
+<div class="readonly-field"><label for="type-view-pause">{{ i18n.t('hearing.pause') }}</label>
+      <input id="type-view-pause" type="text" readonly [value]="type.pauseMinutes"></div>
+<div class="readonly-field"><label for="type-view-defender">{{ i18n.t('hearing.defender') }}</label>
+      <input id="type-view-defender" type="text" readonly [value]="i18n.t(type.defenderRequired ? 'hearing.required' : 'hearing.notRequired')"></div>
+<div class="readonly-field"><label for="type-view-state">{{ i18n.t('list.state') }}</label>
+      <input id="type-view-state" type="text" readonly [value]="i18n.t(type.active ? 'list.active' : 'list.inactive')"></div>
+    </div>
     <button #viewClose type="button" (click)="closeView()">{{ i18n.t('list.close') }}</button>
   </dialog>
 }

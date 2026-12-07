@@ -63,6 +63,11 @@ async function fillLabels(dialog: Locator, labels: Labels, language: Language = 
 // Real local login, signed JWTs, API and PostgreSQL; fictitious persistent references only.
 test('creates associations from existing references and follows translated reference changes', async ({ page }) => {
   await login(page); await openLanguages(page);
+  let inspecting = false;
+  let detailWrites = 0;
+  page.on('request', request => {
+    if (inspecting && request.method() !== 'GET' && new URL(request.url()).pathname.startsWith('/api/')) detailWrites++;
+  });
   const labels = { de: 'Fiktive Sprache ' + uniqueCode('DE'), fr: 'Langue fictive ' + uniqueCode('FR'), it: 'Lingua fittizia ' + uniqueCode('IT') };
   async function reference(tab: string, button: string, path: string, translations: Labels) {
     await page.getByRole('tab', { name: tab, exact: true }).click();
@@ -75,9 +80,29 @@ test('creates associations from existing references and follows translated refer
     const result = await response; expect(result.status()).toBe(201);
     await expect(dialog).toHaveCount(0); return result.json();
   }
+  async function inspectReference(tab: string, code: string, translations: Labels, count: number) {
+    await page.getByRole('tab', { name: tab, exact: true }).click();
+    const show = page.getByRole('button', { name: detailsName('fr', translations.fr), exact: true });
+    inspecting = true;
+    await show.click();
+    const details = page.getByRole('dialog');
+    await expect(details.locator('input, textarea')).toHaveCount(count);
+    await expect(details.getByLabel('Code', { exact: true })).toHaveValue(code);
+    for (const language of ['de', 'fr', 'it'] as const) {
+      await expect(details.getByLabel(copy.fr[language], { exact: true })).toHaveValue(translations[language]);
+    }
+    for (const field of await details.locator('input, textarea').all()) {
+      await expect(field).toHaveAttribute('readonly', ''); await expect(field).toBeEnabled();
+    }
+    await expect(details.locator('button[type="submit"], select')).toHaveCount(0);
+    await page.keyboard.press('Escape'); await expect(show).toBeFocused();
+    inspecting = false; expect(detailWrites).toBe(0);
+  }
   const base = await reference('Langues', 'Nouvelle langue de base', '/api/language-bases', labels);
   const regionLabels = { de: 'Region', fr: 'Région', it: 'Regione' };
   const region = await reference('Régions', 'Nouvelle région géographique', '/api/geographic-regions', regionLabels);
+  await inspectReference('Langues', base.code, labels, 5);
+  await inspectReference('Régions', region.code, regionLabels, 4);
   await page.getByRole('tab', { name: 'Associations langue–région', exact: true }).click();
   const create = page.getByRole('button', { name: 'Nouveau', exact: true });
   await create.click();
@@ -150,8 +175,16 @@ test('creates associations from existing references and follows translated refer
   await status('Activer'); await page.locator('#language-filter').selectOption('active');
   await expect(currentRow).toBeVisible();
   await currentRow.getByRole('button', { name: detailsName('fr', renamed.fr), exact: true }).click();
-  for (const label of Object.values(renamed)) await expect(dialog).toContainText(label);
-  await expect(dialog.locator('input, select, textarea')).toHaveCount(0);
+  for (const language of ['de', 'fr', 'it'] as const) await expect(dialog.getByLabel(copy.fr[language], { exact: true })).toHaveValue(renamed[language]);
+  const fields = dialog.locator('input, textarea');
+  expect(await fields.count()).toBeGreaterThanOrEqual(2);
+  for (const field of await fields.all()) {
+    await expect(field).toHaveAttribute('readonly', '');
+    await expect(field).toBeEnabled();
+    await expect(field).toHaveAccessibleName(/.+/);
+    expect(await field.inputValue()).not.toBe('');
+  }
+  await expect(dialog.locator('select, button[type="submit"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   const longLabels = { de: 'D'.repeat(160), fr: 'F'.repeat(160), it: 'I'.repeat(160) };
   const longBase = await reference('Langues', 'Nouvelle langue de base', '/api/language-bases', longLabels);
@@ -169,11 +202,27 @@ test('creates associations from existing references and follows translated refer
     for (const language of ['fr', 'de', 'it'] as const) {
       await page.locator('#language').selectOption(language);
       const composed = longLabels[language] + ' (' + longLabels[language] + ')';
-      await page.getByRole('button', { name: detailsName(language, composed), exact: true }).click();
-      await expect(dialog).toContainText(composed);
+      inspecting = true;
+      const show = page.getByRole('button', { name: detailsName(language, composed), exact: true });
+      await show.click();
+      await expect(dialog.getByLabel(copy[language][language], { exact: true })).toHaveValue(composed);
+      for (const field of await dialog.locator('input, textarea').all()) {
+        await expect(field).toHaveAttribute('readonly', '');
+        await expect(field).toBeEnabled();
+        await expect(field).toHaveAccessibleName(/.+/);
+      }
+      await expect(dialog.locator('select, button[type="submit"]')).toHaveCount(0);
+      const close = dialog.getByRole('button', { name: copy[language].close, exact: true });
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(dialog.locator('textarea').first()).toBeFocused();
+      await page.keyboard.press('Shift+Tab'); await expect(close).toBeFocused();
+      await close.scrollIntoViewIfNeeded();
+      await expect(close).toBeInViewport();
       expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
-      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape'); await expect(show).toBeFocused();
+      inspecting = false; expect(detailWrites).toBe(0);
     }
   }
 });

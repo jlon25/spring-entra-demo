@@ -110,3 +110,19 @@ footer { margin-block: 2rem; color: #425868; }
 }
 
 dialog dl, dialog dd { min-width: 0; overflow-wrap: anywhere; }
+
+/* Selectable detail values retain native read-only semantics and full contrast. */
+.readonly-fields { display: grid; gap: 1rem; min-width: 0; margin-block: 1rem; }
+.readonly-field { display: grid; gap: .375rem; min-width: 0; }
+.readonly-field label { font-weight: 600; }
+.readonly-field input, .readonly-field textarea {
+  width: 100%; min-width: 0; max-width: 100%; margin: 0; padding: .75rem;
+  font: inherit; line-height: 1.5; color: #172b3a; background: white;
+  border: 1px solid #647581; border-radius: .25rem; opacity: 1;
+}
+.readonly-field textarea { field-sizing: content; min-height: 3rem; resize: vertical; overflow-wrap: anywhere; }
+.readonly-transition { display: grid; gap: .75rem; padding: 1rem; border: 1px solid #c8d4df; border-radius: .25rem; min-width: 0; }
+
+@supports not (field-sizing: content) {
+  .readonly-field textarea { min-height: 6rem; overflow: auto; }
+}

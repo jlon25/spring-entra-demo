@@ -123,12 +123,21 @@
 @if (viewing(); as venue) {
   <dialog #viewDialog aria-labelledby="venue-view-title" (cancel)="closeView($event)" (keydown)="trapDialogFocus($event)">
     <h2 id="venue-view-title">{{ i18n.t('list.show') }} — {{ venue.label }}</h2>
-    <dl><dt>{{ i18n.t('venue.label') }}</dt><dd>{{ venue.label }}</dd>
-      <dt>{{ i18n.t('list.state') }}</dt><dd>{{ i18n.t(venue.active ? 'venue.activeState' : 'venue.inactiveState') }}</dd></dl>
+    <div class="readonly-fields">
+<div class="readonly-field"><label for="venue-view-label">{{ i18n.t('venue.label') }}</label>
+      <textarea id="venue-view-label" rows="1" readonly [value]="venue.label"></textarea></div>
+<div class="readonly-field"><label for="venue-view-state">{{ i18n.t('list.state') }}</label>
+      <input id="venue-view-state" type="text" readonly [value]="i18n.t(venue.active ? 'venue.activeState' : 'venue.inactiveState')"></div>
+    </div>
     <h3>{{ i18n.t('venue.timeline') }}</h3>
-    <ul class="scheduled-changes">@for (change of venue.statusChanges; track change.effectiveDate) {
-      <li><time [attr.datetime]="change.effectiveDate">{{ change.effectiveDate }}</time> : {{ i18n.t(change.active ? 'venue.activeState' : 'venue.inactiveState') }}</li>
-    }</ul>
+    <div class="readonly-fields">@for (change of venue.statusChanges; track change.effectiveDate; let index = $index) {
+      <div class="readonly-transition">
+        <div class="readonly-field"><label [for]="'venue-view-date-' + index">{{ i18n.t('venue.effectiveDate') }}</label>
+          <input [id]="'venue-view-date-' + index" type="text" readonly [value]="change.effectiveDate"></div>
+        <div class="readonly-field"><label [for]="'venue-view-transition-state-' + index">{{ i18n.t('list.state') }}</label>
+          <input [id]="'venue-view-transition-state-' + index" type="text" readonly [value]="i18n.t(change.active ? 'venue.activeState' : 'venue.inactiveState')"></div>
+      </div>
+    }</div>
     <button #viewClose type="button" (click)="closeView()">{{ i18n.t('list.close') }}</button>
   </dialog>
 }

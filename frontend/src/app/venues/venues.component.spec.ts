@@ -80,10 +80,16 @@ describe('Venues with simulated HTTP responses', () => {
   it('allows a read-only viewer to inspect details without mutation controls', async () => {
     permissions.hasScope.mockImplementation(scope => scope === 'hearing-venues.read');
     const fixture = TestBed.createComponent(VenuesComponent);
-    fixture.detectChanges(); http.expectOne(listPath).flush([row]); await fixture.whenStable();
+    fixture.detectChanges(); http.expectOne(listPath).flush([{ ...row, statusChanges: [
+      { effectiveDate: '2099-06-15', active: false }, { effectiveDate: '2099-06-16', active: true }
+    ] }]); await fixture.whenStable();
     const show = fixture.nativeElement.querySelector('[aria-label="Afficher Lieu fictif"]') as HTMLButtonElement;
     expect(show).not.toBeNull(); show.click(); await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('dialog input, dialog select, dialog button[type="submit"]')).toBeNull();
+    const fields = Array.from(fixture.nativeElement.querySelectorAll('dialog input, dialog textarea')) as (HTMLInputElement | HTMLTextAreaElement)[];
+    expect(fields.map(field => field.value)).toEqual(['Lieu fictif', 'Actif', '2099-06-15', 'Inactif', '2099-06-16', 'Actif']);
+    expect(fields.every(field => field.readOnly && !field.disabled && !!field.labels?.length)).toBe(true);
+    expect(fixture.nativeElement.querySelector('dialog select, dialog button[type="submit"]')).toBeNull();
+    fixture.componentInstance.closeView(); await fixture.whenStable();
     fixture.componentInstance.create(); fixture.componentInstance.edit(row);
     expect(fixture.componentInstance.editor()).toBeNull();
     http.expectNone(request => request.method !== 'GET');

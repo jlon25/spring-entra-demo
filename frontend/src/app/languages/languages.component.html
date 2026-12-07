@@ -109,14 +109,30 @@
           <p aria-live="polite">{{ i18n.t('language.preview') }}: {{ associationPreview() }}</p>
           <p id="association-help">{{ i18n.t('language.parentRule') }}</p>
         </ng-container>
-      } @else if (kind() === 'variants' && current.mode === 'view') {
-        <dl><dt>{{ i18n.t('language.de') }}</dt><dd>{{ selected()?.labels?.de }}</dd>
-          <dt>{{ i18n.t('language.fr') }}</dt><dd>{{ selected()?.labels?.fr }}</dd>
-          <dt>{{ i18n.t('language.it') }}</dt><dd>{{ selected()?.labels?.it }}</dd></dl>
-        <p>{{ i18n.t('language.base') }}: {{ labelFor(selected()?.languageId, bases()) }}</p>
-        <p>{{ i18n.t('language.region') }}: {{ labelFor(selected()?.regionId, regions()) }}</p>
-        <p>{{ i18n.t('list.state') }}: {{ i18n.t(selected()?.active === false ? 'language.inactive' : 'language.active') }}</p>
-        @if (selected()?.active === true && selected()?.effectiveActive === false) { <p>{{ i18n.t('language.parentInactive') }}</p> }
+      } @else if (current.mode === 'view') {
+        <div class="readonly-fields">
+          @if (kind() !== 'variants') {
+            <div class="readonly-field"><label for="language-code">{{ i18n.t('language.code') }}</label>
+      <input id="language-code" type="text" readonly [value]="selected()?.code ?? ''"></div>
+          }
+          <div class="readonly-field"><label for="language-de">{{ i18n.t('language.de') }}</label>
+      <textarea id="language-de" rows="1" lang="de" readonly [value]="selected()?.labels?.de ?? ''"></textarea></div>
+          <div class="readonly-field"><label for="language-fr">{{ i18n.t('language.fr') }}</label>
+      <textarea id="language-fr" rows="1" lang="fr" readonly [value]="selected()?.labels?.fr ?? ''"></textarea></div>
+          <div class="readonly-field"><label for="language-it">{{ i18n.t('language.it') }}</label>
+      <textarea id="language-it" rows="1" lang="it" readonly [value]="selected()?.labels?.it ?? ''"></textarea></div>
+          @if (kind() === 'variants') {
+            <div class="readonly-field"><label for="language-view-base">{{ i18n.t('language.base') }}</label>
+      <textarea id="language-view-base" rows="1" readonly [value]="labelFor(selected()?.languageId, bases())"></textarea></div>
+            <div class="readonly-field"><label for="language-view-region">{{ i18n.t('language.optionalRegion') }}</label>
+      <textarea id="language-view-region" rows="1" readonly [value]="labelFor(selected()?.regionId, regions())"></textarea></div>
+          }
+          @if (kind() !== 'regions') {
+            <div class="readonly-field"><label for="language-view-state">{{ i18n.t('list.state') }}</label>
+      <input id="language-view-state" type="text" readonly [value]="i18n.t(selected()?.active === false ? 'language.inactive' : 'language.active')"></div>
+          }
+        </div>
+        @if (kind() === 'variants' && selected()?.active === true && selected()?.effectiveActive === false) { <p>{{ i18n.t('language.parentInactive') }}</p> }
       } @else {
 
       <label for="language-code">{{ i18n.t('language.code') }}</label>
@@ -138,7 +154,6 @@
       @if ((form.controls.de.touched && form.controls.de.invalid) || (form.controls.fr.touched && form.controls.fr.invalid) || (form.controls.it.touched && form.controls.it.invalid)) { <p class="error">{{ i18n.t('language.labelsInvalid') }}</p> }
 
       }
-      @if (current.mode === 'view' && kind() === 'bases') { <p>{{ i18n.t('list.state') }}: {{ i18n.t(selected()?.active === false ? 'language.inactive' : 'language.active') }}</p> }
       @if (optionsLoading()) { <p role="status">{{ i18n.t('language.loading') }}</p> }
       <div class="form-actions">
         @if (current.mode !== 'view') { <button type="submit" [disabled]="saving() || reloading() || conflict() || optionsLoading()">{{ i18n.t(saving() ? 'language.busy' : 'language.save') }}</button> }
