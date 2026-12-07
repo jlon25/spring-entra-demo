@@ -50,7 +50,7 @@ Les champs de consultation sont réellement `readonly`, et non `disabled` : les 
 
 Les booléens, états, références et dates sont présentés comme du texte traduit ou comme les valeurs déjà exposées ; aucun select ni checkbox éditable n’est introduit dans la consultation. Les changements datés d’un lieu restent tous visibles, groupés avec leur date et leur état. Les régions ne reçoivent pas d’état artificiel.
 
-Aucun bouton Enregistrer ni nouvelle autorisation d’écriture. Fermer, Échap ou une navigation dans les champs ne provoquent aucune mutation. Le focus initial reste sur Fermer ; Tab/Maj+Tab incluent les champs en lecture seule et restent dans la modale. La fermeture restitue le focus au bouton Afficher déclencheur.
+Aucun bouton Enregistrer ni nouvelle autorisation d’écriture. Fermer, Échap ou une navigation dans les champs ne provoquent aucune mutation. Le focus initial est placé sur le titre pour commencer la lecture en haut, même lorsque le contenu est long. Tab/Maj+Tab incluent les champs en lecture seule et restent dans la modale ; Maj+Tab depuis le titre permet aussi de rejoindre Fermer. La fermeture restitue le focus au bouton Afficher déclencheur.
 
 Vérifier les valeurs, les associations label/champ, le caractère readonly et enabled, les textes longs et l’accès à Fermer sur petit écran. Les tests qui interdisaient toute présence d’input dans les détails doivent désormais contrôler l’absence d’édition et d’écriture, plutôt que l’absence de champs.
 
