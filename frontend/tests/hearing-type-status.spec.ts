@@ -166,18 +166,18 @@ test('refuses a stale status change after another editor writes and requires a f
 });
 
 const copy = {
-  fr: { types: 'Types d’audition', filter: 'État des types', active: 'Actifs', inactive: 'Inactifs',
-    edit: (label: string) => 'Modifier ' + label, remove: (label: string) => 'Supprimer ' + label,
+  fr: { types: 'Types d’audition', filter: 'Afficher', active: 'Actifs', inactive: 'Inactifs',
+    show: (label: string) => 'Afficher ' + label, edit: (label: string) => 'Modifier ' + label, remove: (label: string) => 'Supprimer ' + label,
     disable: (label: string) => 'Désactiver ' + label, enable: (label: string) => 'Activer ' + label },
-  de: { types: 'Anhörungstypen', filter: 'Typstatus', active: 'Aktive', inactive: 'Inaktive',
-    edit: (label: string) => label + ' bearbeiten', remove: (label: string) => label + ' löschen',
+  de: { types: 'Anhörungstypen', filter: 'Anzeigen', active: 'Aktive', inactive: 'Inaktive',
+    show: (label: string) => label + ' anzeigen', edit: (label: string) => label + ' bearbeiten', remove: (label: string) => label + ' löschen',
     disable: (label: string) => label + ' deaktivieren', enable: (label: string) => label + ' aktivieren' },
-  it: { types: 'Tipi di audizione', filter: 'Stato dei tipi', active: 'Attivi', inactive: 'Inattivi',
-    edit: (label: string) => 'Modifica ' + label, remove: (label: string) => 'Elimina ' + label,
+  it: { types: 'Tipi di audizione', filter: 'Mostra', active: 'Attivi', inactive: 'Inattivi',
+    show: (label: string) => 'Mostra ' + label, edit: (label: string) => 'Modifica ' + label, remove: (label: string) => 'Elimina ' + label,
     disable: (label: string) => 'Disattiva ' + label, enable: (label: string) => 'Attiva ' + label }
 } as const;
 
-test('keeps the two filters and three mobile icon actions accessible in all languages', async ({ page }) => {
+test('keeps the two filters and four mobile icon actions accessible in all languages', async ({ page }) => {
   const label = 'Fictitious mobile status ' + 'Long'.repeat(20);
   // Only list data is simulated here; no persisted state or JWT validation is
   // claimed by this presentation test. Login uses the real local issuer.
@@ -201,6 +201,7 @@ test('keeps the two filters and three mobile icon actions accessible in all lang
     await expect(filter.getByRole('option')).toHaveText([text.active, text.inactive]);
     await expect(page.getByRole('table').getByRole('columnheader')).toHaveCount(2);
     const actions = [
+      page.getByRole('button', { name: text.show(label), exact: true }),
       page.getByRole('button', { name: text.edit(label), exact: true }),
       page.getByRole('button', { name: text.remove(label), exact: true }),
       page.getByRole('button', { name: text.disable(label), exact: true })

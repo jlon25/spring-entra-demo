@@ -126,6 +126,10 @@ test('creates associations from existing references and follows translated refer
       const translated = page.getByRole('row').filter({ has: page.getByRole('button', { name: detailsName(language, renamed[language]), exact: true }) });
       await expect(translated).toContainText(renamed[language]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+      if (width >= 1440) {
+        const boxes = await Promise.all((await translated.getByRole('button').all()).map(button => button.boundingBox()));
+        expect(boxes.every(box => box && Math.abs(box.y - boxes[0]!.y) <= 1)).toBe(true);
+      }
       for (const button of await translated.getByRole('button').all()) {
         const box = await button.boundingBox(); expect(box).not.toBeNull();
         if (width <= 640) { expect(box!.width).toBeGreaterThanOrEqual(44); expect(box!.height).toBeGreaterThanOrEqual(44); }
@@ -185,6 +189,15 @@ test('uses manual keyboard tabs, stable panel relationships and locks tabs durin
   await page.keyboard.press('Home'); await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowLeft'); await expect(tabs.nth(2)).toBeFocused();
   await page.keyboard.press('Enter'); await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.nth(2)).toHaveAttribute('aria-disabled', 'false');
+  await expect(tabs.nth(2)).toBeFocused();
+  await page.keyboard.press('ArrowLeft'); await expect(tabs.nth(1)).toBeFocused();
+  await page.keyboard.press(' ');
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.nth(1)).toHaveAttribute('aria-disabled', 'false');
+  await expect(tabs.nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
+  await expect(tabs.nth(2)).toHaveAttribute('aria-disabled', 'false');
   await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'catalogue-tab-regions');
   await page.getByRole('button', { name: 'Nouveau', exact: true }).click();
   await expect(tabs.nth(0)).toBeDisabled();
@@ -197,7 +210,7 @@ test('uses manual keyboard tabs, stable panel relationships and locks tabs durin
       for (const tab of await tabs.all()) {
         await tab.focus(); await page.keyboard.press('Enter');
         await expect(tab).toHaveAttribute('aria-selected', 'true');
-        await expect(tab).toBeEnabled();
+        await expect(tab).toHaveAttribute('aria-disabled', 'false');
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
       }
     }

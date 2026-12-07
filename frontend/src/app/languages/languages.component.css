@@ -2,7 +2,7 @@
 .panel { background: white; padding: clamp(1rem, 2vw, 2rem); border-radius: .5rem; box-shadow: 0 .15rem 1rem #173b4d12; }
 h1 { margin-top: 0; }
 p { max-width: 75ch; overflow-wrap: anywhere; }
-table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; table-layout: fixed; }
+table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; table-layout: auto; }
 caption { text-align: left; margin-bottom: .75rem; }
 th, td { padding: .75rem; text-align: left; border-bottom: 1px solid #c8d4df; overflow-wrap: anywhere; vertical-align: top; }
 thead { background: #edf4f7; }
@@ -41,3 +41,9 @@ dialog dd { margin-inline-start: 1rem; }
 .catalogue-tabs button:hover:not(:disabled) { background: #e4edf3; }
 .catalogue-tabs [aria-selected="true"] { border-bottom-color: #145e7c; font-weight: 700; }
 .catalogue-tabs button:focus-visible { outline-offset: -3px; }
+
+@media (min-width: 80rem) {
+  .actions { width: 1%; }
+  .row-actions { flex-wrap: nowrap; }
+}
+@media (max-width: 40rem) { table { table-layout: fixed; } }

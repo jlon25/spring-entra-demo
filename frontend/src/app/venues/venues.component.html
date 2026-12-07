@@ -43,7 +43,7 @@
                   <button type="button" class="row-action" (click)="edit(venue, $event)"
                     [disabled]="editor() !== null || statusEditor() !== null || !!viewing()" [attr.aria-label]="i18n.t('venue.editName', { label: venue.label })"
                     [title]="i18n.t('venue.editName', { label: venue.label })">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m16 3 5 5-12 12-6 1 1-6Z M14 5l5 5" /></svg>
+                    <app-list-icon name="edit"/>
                     <span class="action-label">{{ i18n.t('venue.edit') }}</span>
                   </button>
                   <button type="button" class="row-action" (click)="requestStatus(venue, !venue.active, $event)"

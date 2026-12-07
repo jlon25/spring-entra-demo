@@ -3,7 +3,7 @@
   <p>{{ i18n.t('language.intro') }}</p>
   <nav class="catalogue-tabs" role="tablist" [attr.aria-label]="i18n.t('language.catalogues')">
     @for (tab of tabs; track tab) {
-      <button type="button" role="tab" [id]="'catalogue-tab-' + tab" [attr.aria-controls]="'catalogue-panel-' + tab" [attr.aria-selected]="kind() === tab" [tabIndex]="focusedTab() === tab ? 0 : -1" (focus)="focusedTab.set(tab)" (keydown)="tabKeydown($event, tab)" [disabled]="!!editor() || loading()" (click)="changeKind(tab)">{{ i18n.t(tab === 'variants' ? 'language.variants' : tab === 'bases' ? 'language.bases' : 'language.regions') }}</button>
+      <button type="button" role="tab" [id]="'catalogue-tab-' + tab" [attr.aria-controls]="'catalogue-panel-' + tab" [attr.aria-selected]="kind() === tab" [tabIndex]="focusedTab() === tab ? 0 : -1" (focus)="focusedTab.set(tab)" (keydown)="tabKeydown($event, tab)" [disabled]="!!editor()" [attr.aria-disabled]="loading()" (click)="changeKind(tab)">{{ i18n.t(tab === 'variants' ? 'language.variants' : tab === 'bases' ? 'language.bases' : 'language.regions') }}</button>
     }
   </nav>
   @for (tab of tabs; track tab) {
@@ -57,12 +57,12 @@
               </td> }
               <td><div class="row-actions">
                 <button type="button" class="row-action" [attr.aria-label]="i18n.t('list.showName', {label: item.labels[i18n.lang()]})" (click)="open(item, 'view', $event)" [disabled]="!!editor() || optionsLoading()">
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <app-list-icon name="eye"/>
                   <span class="action-label">{{ i18n.t('list.show') }}</span>
                 </button>
                 @if (auth.hasScope('languages.write')) {
                   @if (kind() !== 'variants') { <button type="button" class="row-action" [attr.aria-label]="i18n.t('language.editName', {code: kind() === 'variants' ? item.labels[i18n.lang()] : item.code})" (click)="open(item, 'edit', $event)" [disabled]="!!editor() || optionsLoading()">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 4 5 5M4 20l1-6L16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L10 19Z"/></svg>
+                    <app-list-icon name="edit"/>
                     <span class="action-label">{{ i18n.t('language.edit') }}</span>
                   </button> }
                   @if (kind() === 'variants') {
@@ -143,6 +143,7 @@
       @if ((form.controls.de.touched && form.controls.de.invalid) || (form.controls.fr.touched && form.controls.fr.invalid) || (form.controls.it.touched && form.controls.it.invalid)) { <p class="error">{{ i18n.t('language.labelsInvalid') }}</p> }
 
       }
+      @if (current.mode === 'view' && kind() === 'bases') { <p>{{ i18n.t('list.state') }}: {{ i18n.t(selected()?.active === false ? 'language.inactive' : 'language.active') }}</p> }
       @if (optionsLoading()) { <p role="status">{{ i18n.t('language.loading') }}</p> }
       <div class="form-actions">
         @if (current.mode !== 'view') { <button type="submit" [disabled]="saving() || reloading() || conflict() || optionsLoading()">{{ i18n.t(saving() ? 'language.busy' : 'language.save') }}</button> }

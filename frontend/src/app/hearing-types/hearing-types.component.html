@@ -45,10 +45,7 @@
                       <button type="button" class="button-secondary" (click)="edit(type, $event)"
                         [disabled]="!!viewing() || saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null"
                         [attr.aria-label]="i18n.t('hearing.editLabel', { label: type.label })" [attr.title]="i18n.t('hearing.editLabel', { label: type.label })">
-                        <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
-                          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="m16 3 5 5-12 12-6 1 1-6Z" /><path d="m14 5 5 5" />
-                        </svg>
+                        <app-list-icon name="edit"/>
                         <span class="action-label">{{ i18n.t('hearing.edit') }}</span>
                       </button>
                       <button type="button" class="button-danger" (click)="requestDeletion(type, $event)"
@@ -64,10 +61,7 @@
                         [disabled]="!!viewing() || saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null"
                         [attr.aria-label]="i18n.t(type.active ? 'hearing.deactivateLabel' : 'hearing.activateLabel', { label: type.label })"
                         [attr.title]="i18n.t(type.active ? 'hearing.deactivateLabel' : 'hearing.activateLabel', { label: type.label })">
-                        <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
-                          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          @if (type.active) { <path d="M6 5h4v14H6ZM14 5h4v14h-4Z" fill="currentColor" stroke="none" /> } @else { <path d="m8 4 12 8-12 8Z" fill="currentColor" stroke="none" /> }
-                        </svg>
+                        <app-list-icon [name]="type.active ? 'pause' : 'play'"/>
                         <span class="action-label">{{ i18n.t(type.active ? 'hearing.deactivate' : 'hearing.activate') }}</span>
                       </button>
                 }
