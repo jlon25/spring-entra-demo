@@ -34,3 +34,9 @@ input { box-sizing: border-box; width: 100%; min-width: 0; }
 .venue-state { display: block; font-size: .875rem; font-weight: 400; margin-top: .25rem; }
 .scheduled-changes { padding-inline-start: 1.25rem; margin-block: .5rem; font-weight: 400; font-size: .875rem; overflow-wrap: anywhere; }
 .help { font-size: .875rem; }
+
+@media (min-width: 64rem) {
+  table { table-layout: auto; }
+  .actions { width: 1%; }
+  .actions .row-actions { flex-wrap: nowrap; }
+}

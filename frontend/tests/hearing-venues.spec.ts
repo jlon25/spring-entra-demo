@@ -408,7 +408,7 @@ test('shows all row details in a read-only dialog and returns keyboard focus', a
       await expect(actions).toHaveCount(3);
       await expect(actions.first()).toHaveAccessibleName(({ fr: /^Afficher /, de: / anzeigen$/, it: /^Mostra / }[language]));
       const boxes = await Promise.all((await actions.all()).map(action => action.boundingBox()));
-      expect(boxes.every(box => box && Math.abs(box.y - boxes[0]!.y) <= 1)).toBe(true);
+      expect(boxes.every(box => box && Math.abs(box.y - boxes[0]!.y) <= 1), `${width}px ${language}: ${JSON.stringify(boxes)}`).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
     }
   }
