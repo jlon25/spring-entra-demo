@@ -45,13 +45,13 @@ export class VenuesComponent implements OnInit {
   });
   readonly viewing = signal<HearingVenue | null>(null);
   @ViewChild('viewDialog') private viewDialog?: ElementRef<HTMLDialogElement>;
-  @ViewChild('viewClose') private viewClose?: ElementRef<HTMLButtonElement>;
+  @ViewChild('viewTitle') private viewTitle?: ElementRef<HTMLHeadingElement>;
   private viewTrigger: HTMLElement | null = null;
   view(venue: HearingVenue, event?: Event): void {
     if (!this.auth.hasScope('hearing-venues.read') || this.editor() || this.statusEditor() || this.viewing() || this.loading()) return;
     this.viewTrigger = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     this.viewing.set(venue);
-    afterNextRender(() => { this.viewDialog?.nativeElement.showModal(); this.viewClose?.nativeElement.focus(); }, { injector: this.injector });
+    afterNextRender(() => { this.viewDialog?.nativeElement.showModal(); this.viewTitle?.nativeElement.focus(); }, { injector: this.injector });
   }
   closeView(event?: Event): void {
     event?.preventDefault();

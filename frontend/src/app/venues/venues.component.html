@@ -122,7 +122,7 @@
 
 @if (viewing(); as venue) {
   <dialog #viewDialog aria-labelledby="venue-view-title" (cancel)="closeView($event)" (keydown)="trapDialogFocus($event)">
-    <h2 id="venue-view-title">{{ i18n.t('list.show') }} — {{ venue.label }}</h2>
+    <h2 #viewTitle id="venue-view-title" tabindex="-1">{{ i18n.t('list.show') }} — {{ venue.label }}</h2>
     <div class="readonly-fields">
 <div class="readonly-field"><label for="venue-view-label">{{ i18n.t('venue.label') }}</label>
       <textarea id="venue-view-label" rows="1" readonly [value]="venue.label"></textarea></div>

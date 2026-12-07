@@ -213,7 +213,13 @@ test('creates associations from existing references and follows translated refer
       }
       await expect(dialog.locator('select, button[type="submit"]')).toHaveCount(0);
       const close = dialog.getByRole('button', { name: copy[language].close, exact: true });
-      await expect(close).toBeFocused();
+      await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
+      await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport();
+      await expect(dialog.locator('textarea').first()).toBeInViewport();
+      await page.keyboard.press('Shift+Tab'); await expect(close).toBeFocused();
+      await page.keyboard.press('Escape'); await expect(show).toBeFocused();
+      await show.click();
+      await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(dialog.locator('textarea').first()).toBeFocused();
       await page.keyboard.press('Shift+Tab'); await expect(close).toBeFocused();

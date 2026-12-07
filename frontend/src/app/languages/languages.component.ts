@@ -26,7 +26,7 @@ export class LanguagesComponent implements OnInit {
   @ViewChild('editorDialog') private dialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('codeInput') private codeInput?: ElementRef<HTMLInputElement>;
   @ViewChild('deInput') private deInput?: ElementRef<HTMLInputElement>;
-  @ViewChild('closeButton') private closeButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('viewTitle') private viewTitle?: ElementRef<HTMLHeadingElement>;
   @ViewChild('errorSummary') private summary?: ElementRef<HTMLElement>;
   @ViewChild('listTitle') private title?: ElementRef<HTMLElement>;
   private trigger: HTMLElement | null = null;
@@ -272,7 +272,7 @@ export class LanguagesComponent implements OnInit {
     afterNextRender(() => {
       const dialog = this.dialog?.nativeElement;
       if (dialog && !dialog.open) dialog.showModal();
-      if (this.editor()?.mode === 'view') this.closeButton?.nativeElement.focus();
+      if (this.editor()?.mode === 'view') this.viewTitle?.nativeElement.focus();
       else if (this.editor()?.mode === 'create' && this.kind() !== 'variants') this.codeInput?.nativeElement.focus();
       else if (this.deInput) this.deInput.nativeElement.focus();
       else dialog?.querySelector<HTMLElement>('select, input, button')?.focus();

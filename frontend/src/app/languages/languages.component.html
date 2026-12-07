@@ -85,7 +85,7 @@
 
 @if (editor(); as current) {
   <dialog #editorDialog aria-modal="true" aria-labelledby="language-dialog-title" (cancel)="cancelDialog($event)" (keydown)="trapFocus($event)">
-    <h2 id="language-dialog-title">{{ i18n.t(current.mode === 'association' ? 'language.associate' : current.mode === 'status' ? 'language.statusTitle' : current.mode === 'create' ? (kind() === 'bases' ? 'language.newBase' : kind() === 'regions' ? 'language.newRegion' : 'language.new') : current.mode === 'edit' ? 'language.editTitle' : 'language.detailsTitle') }}</h2>
+    <h2 #viewTitle id="language-dialog-title" [attr.tabindex]="current.mode === 'view' ? -1 : null">{{ i18n.t(current.mode === 'association' ? 'language.associate' : current.mode === 'status' ? 'language.statusTitle' : current.mode === 'create' ? (kind() === 'bases' ? 'language.newBase' : kind() === 'regions' ? 'language.newRegion' : 'language.new') : current.mode === 'edit' ? 'language.editTitle' : 'language.detailsTitle') }}</h2>
     @if (notice()) { <p role="status">{{ notice() }}</p> }
     @if (error()) { <p #errorSummary role="alert" tabindex="-1">{{ error() }}</p> }
     <form [formGroup]="form" (ngSubmit)="save()">

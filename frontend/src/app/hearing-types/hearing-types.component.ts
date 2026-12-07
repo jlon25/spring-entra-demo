@@ -92,12 +92,12 @@ export class HearingTypesComponent implements OnInit {
 
   readonly viewing = signal<HearingType | null>(null);
   @ViewChild('viewDialog') private viewDialog?: ElementRef<HTMLDialogElement>;
-  @ViewChild('viewClose') private viewClose?: ElementRef<HTMLButtonElement>;
+  @ViewChild('viewTitle') private viewTitle?: ElementRef<HTMLHeadingElement>;
   private viewTrigger: HTMLElement | null = null;
   view(type: HearingType, event?: Event): void {
     if (!this.auth.hasScope('hearing-types.read') || this.viewing() || this.editor() || this.deletion() || this.stateChange() || this.loading()) return;
     this.viewTrigger = this.activeElement(event); this.viewing.set(type);
-    afterNextRender(() => { this.viewDialog?.nativeElement.showModal(); this.viewClose?.nativeElement.focus(); }, { injector: this.injector });
+    afterNextRender(() => { this.viewDialog?.nativeElement.showModal(); this.viewTitle?.nativeElement.focus(); }, { injector: this.injector });
   }
   closeView(event?: Event): void {
     event?.preventDefault(); this.viewDialog?.nativeElement.close(); this.viewing.set(null);

@@ -349,7 +349,14 @@ test('shows all row details in a read-only dialog and returns keyboard focus', a
     expect(await field.inputValue()).not.toBe('');
   }
   await expect(dialog.locator('select, button[type="submit"]')).toHaveCount(0);
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport();
+  await expect(fields.first()).toBeInViewport();
+  await page.keyboard.press('Shift+Tab');
   await expect(dialog.getByRole('button', { name: 'Fermer', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape'); await expect(show).toBeFocused();
+  await show.click();
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(fields.first()).toBeFocused();
   await page.keyboard.press('Shift+Tab');

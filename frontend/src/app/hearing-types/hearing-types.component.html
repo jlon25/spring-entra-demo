@@ -155,7 +155,7 @@
 
 @if (viewing(); as type) {
   <dialog #viewDialog class="type-dialog" aria-labelledby="type-view-title" (cancel)="closeView($event)" (keydown)="trapDialogFocus($event)">
-    <h2 id="type-view-title">{{ i18n.t('list.show') }} — {{ type.label }}</h2>
+    <h2 #viewTitle id="type-view-title" tabindex="-1">{{ i18n.t('list.show') }} — {{ type.label }}</h2>
     <div class="readonly-fields">
 <div class="readonly-field"><label for="type-view-label">{{ i18n.t('hearing.label') }}</label>
       <textarea id="type-view-label" rows="1" readonly [value]="type.label"></textarea></div>
