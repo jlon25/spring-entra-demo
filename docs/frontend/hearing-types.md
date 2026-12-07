@@ -98,3 +98,8 @@ Vérification manuelle : ouvrir une ligne éloignée dans une longue liste, annu
 
 
 L’accès au référentiel se trouve désormais dans **Paramètres → Types d’audition**. Le même menu contient **Lieu d’audition** pour les comptes disposant du droit correspondant. La [navigation des paramètres](hearing-venues.md#navigation-des-paramètres) décrit les traductions et l’utilisation au clavier.
+
+
+## Présentation des détails
+
+La consultation **Afficher** suit la [convention commune](list-presentation.md#consultation-dans-des-champs-en-lecture-seule) : labels au-dessus de champs encadrés en lecture seule, texte sélectionnable/copiable, aucun contrôle de sauvegarde. Les champs restent focalisables ; Fermer et Échap conservent le comportement de retour du focus. Les états et toutes les informations déjà consultables sont conservés. Les formulaires d’édition et leurs validations ne sont pas modifiés par cette harmonisation.

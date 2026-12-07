@@ -42,6 +42,18 @@ Le bouton de statut suit l’état propre de la ligne. Les détails Afficher exp
 
 Un lieu affiche une action principale selon son état courant. Sa modale permet de choisir l’état à appliquer à une date, afin de programmer une fermeture puis une réouverture sans attendre la fermeture effective. Les règles Europe/Zurich, dates inclusives, contrôle de version et chronologie restent inchangées.
 
+## Consultation dans des champs en lecture seule
+
+Toutes les vues **Afficher** utilisent une présentation de formulaire : un libellé explicite au-dessus de chaque valeur, dans un champ encadré partageant la police, les couleurs et les espacements de l’application. Cette convention s’applique aux types, lieux, associations linguistiques, langues et régions.
+
+Les champs de consultation sont réellement `readonly`, et non `disabled` : les valeurs restent lisibles, focalisables et copiables. Un texte long peut utiliser un champ multiligne en lecture seule avec le même style. Les informations sont conservées intégralement, sans provoquer de débordement global de la page.
+
+Les booléens, états, références et dates sont présentés comme du texte traduit ou comme les valeurs déjà exposées ; aucun select ni checkbox éditable n’est introduit dans la consultation. Les changements datés d’un lieu restent tous visibles, groupés avec leur date et leur état. Les régions ne reçoivent pas d’état artificiel.
+
+Aucun bouton Enregistrer ni nouvelle autorisation d’écriture. Fermer, Échap ou une navigation dans les champs ne provoquent aucune mutation. Le focus initial reste sur Fermer ; Tab/Maj+Tab incluent les champs en lecture seule et restent dans la modale. La fermeture restitue le focus au bouton Afficher déclencheur.
+
+Vérifier les valeurs, les associations label/champ, le caractère readonly et enabled, les textes longs et l’accès à Fermer sur petit écran. Les tests qui interdisaient toute présence d’input dans les détails doivent désormais contrôler l’absence d’édition et d’écriture, plutôt que l’absence de champs.
+
 ## Onglets
 
 Les onglets linguistiques adoptent une présentation neutre avec indicateur souligné de l’onglet actif, plutôt que des boutons d’action bleus. Ils restent distincts du bouton Nouveau.

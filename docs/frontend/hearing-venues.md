@@ -80,3 +80,8 @@ Le sous-menu est fermé par défaut. Un clic, Entrée ou Espace sur Paramètres 
 | Lieu d’audition | Anhörungsort | Luogo di audizione |
 
 Le bouton **Paramètres** associe une roue dentée au texte traduit ; l’icône est décorative pour les lecteurs d’écran, qui annoncent le libellé du bouton.
+
+
+## Présentation des détails
+
+La consultation **Afficher** suit la [convention commune](list-presentation.md#consultation-dans-des-champs-en-lecture-seule) : labels au-dessus de champs encadrés en lecture seule, texte sélectionnable/copiable, aucun contrôle de sauvegarde. Les champs restent focalisables ; Fermer et Échap conservent le comportement de retour du focus. Les états et toutes les informations déjà consultables sont conservés. Les formulaires d’édition et leurs validations ne sont pas modifiés par cette harmonisation.

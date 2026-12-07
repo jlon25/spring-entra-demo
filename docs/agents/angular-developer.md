@@ -58,6 +58,8 @@ Consultées le 26 novembre 2026 : [MDN, Responsive web design](https://developer
 
 ### Convention commune des listes
 
+Les modales Afficher présentent les valeurs dans des champs encadrés readonly, avec labels au-dessus, selon le guide commun. Employer de vrais champs en lecture seule, pas disabled : texte lisible, sélectionnable et copiable. Conserver le focus, la fermeture clavier et l’absence d’écriture ; les informations longues ou datées restent toutes accessibles.
+
 Appliquer le [guide de présentation des listes](../frontend/list-presentation.md) pour les pages existantes et futures : barre Afficher/filtre/Nouveau, colonnes de données distinctes, boutons de ligne compacts à contour avec icônes communes et libellés Afficher/Modifier/Supprimer/Activer/Désactiver selon les capacités autorisées. Ne pas réintroduire de suppression sur un référentiel qui l’interdit.
 
 Réutiliser les styles et icônes partagés ; conserver la police globale et son héritage sur les contrôles natifs. Sur desktop, associer texte et icône ; sur mobile, préserver les noms accessibles et cibles tactiles, avec consultation des informations résumées via Afficher. Représenter les onglets avec une sélection visuelle dédiée et la navigation clavier tablist/tab/tabpanel, sans les confondre avec des boutons d’action. Ne pas installer une bibliothèque graphique pour un simple alignement visuel.

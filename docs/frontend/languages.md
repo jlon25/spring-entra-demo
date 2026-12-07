@@ -75,3 +75,8 @@ Aucun nouveau scope ni paramètre `.env`. Le tunnel des ports 8080, 9000 et 4200
 Les tests Angular avec HTTP simulé vérifient formulaires, états et erreurs, sans prouver PostgreSQL ni JWT. Les tests d’intégration et parcours navigateur métier utilisent PostgreSQL et des JWT signés. Les résultats réellement exécutés et leur commit figurent dans la PR/CI.
 
 Voir le [contrat API](../api/languages.md) et le [modèle partagé](../domain/language-variants.md). Aucun moteur d’appariement, import, modèle dialectal ou déploiement automatique n’est ajouté.
+
+
+## Présentation des détails
+
+La consultation **Afficher** suit la [convention commune](list-presentation.md#consultation-dans-des-champs-en-lecture-seule) : labels au-dessus de champs encadrés en lecture seule, texte sélectionnable/copiable, aucun contrôle de sauvegarde. Les champs restent focalisables ; Fermer et Échap conservent le comportement de retour du focus. Les états et toutes les informations déjà consultables sont conservés. Les formulaires d’édition et leurs validations ne sont pas modifiés par cette harmonisation.
