@@ -1,6 +1,6 @@
 # Gérer les lieux d’audition
 
-La présentation suit le [guide commun des listes](list-presentation.md) : barre **Afficher — filtre actifs/inactifs — Nouveau**, colonnes distinctes pour état/programmations et actions, boutons légers avec icônes. **Afficher** consulte le lieu sans écriture ; **Modifier** et l’action de statut exigent le droit d’écriture. Aucune suppression n’est ajoutée.
+La présentation suit le [guide commun des listes](list-presentation.md) : barre **Afficher — filtre actifs/inactifs — Nouveau**, colonnes distinctes pour libellé, programmations et actions, sans colonne État, boutons légers avec icônes. La colonne Actions dispose d’une largeur de 24 rem sur écran large pour aligner ses trois commandes ; sa largeur mobile reste adaptée aux icônes. **Afficher** consulte le lieu sans écriture ; **Modifier** et l’action de statut exigent le droit d’écriture. Aucune suppression n’est ajoutée.
 
 ## Première version
 

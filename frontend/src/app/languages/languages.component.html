@@ -40,7 +40,6 @@
           <th scope="col">{{ i18n.t('language.label') }}</th>
           @if (kind() === 'variants') { <th scope="col" class="detail-column">{{ i18n.t('language.base') }}</th> }
           @if (kind() === 'variants') { <th scope="col" class="detail-column">{{ i18n.t('language.optionalRegion') }}</th> }
-          @if (kind() !== 'regions') { <th scope="col" class="detail-column">{{ i18n.t('list.state') }}</th> }
           <th scope="col" class="actions">{{ i18n.t('language.actions') }}</th>
         </tr></thead>
         <tbody>
@@ -51,10 +50,6 @@
                 {{ item.labels[i18n.lang()] }}
               </th>
               @if (kind() === 'variants') { <td class="detail-column">{{ labelFor(item.languageId, bases()) }}</td><td class="detail-column">{{ labelFor(item.regionId, regions()) }}</td> }
-              @if (kind() !== 'regions') { <td class="detail-column">
-                {{ i18n.t(item.active === false ? 'language.inactive' : 'language.active') }}
-                @if (item.active === true && item.effectiveActive === false) { <p>{{ i18n.t('language.parentInactive') }}</p> }
-              </td> }
               <td><div class="row-actions">
                 <button type="button" class="row-action" [attr.aria-label]="i18n.t('list.showName', {label: item.labels[i18n.lang()]})" (click)="open(item, 'view', $event)" [disabled]="!!editor() || optionsLoading()">
                   <app-list-icon name="eye"/>

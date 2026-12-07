@@ -12,7 +12,6 @@
       <button type="button" (click)="create($event)" [disabled]="loading() || editor() !== null || statusEditor() !== null || !!viewing()">{{ i18n.t('list.new') }}</button>
     } @else { <p>{{ i18n.t('venue.readonly') }}</p> }
   </div>
-  <p class="help">{{ i18n.t('venue.currentDay') }}</p>
   @if (status()) { <p role="status">{{ status() }}</p> }
   @if (loading()) { <p role="status">{{ i18n.t('venue.loading') }}</p> }
   @else if (loadError()) {
@@ -23,12 +22,12 @@
     <table>
       <caption>{{ i18n.t('venue.caption') }}</caption>
       <thead><tr><th scope="col">{{ i18n.t('venue.label') }}</th>
-        <th scope="col" class="detail-column">{{ i18n.t('list.state') }}</th><th scope="col" class="detail-column">{{ i18n.t('list.transitions') }}</th><th scope="col" class="actions">{{ i18n.t('venue.actions') }}</th>
+        <th scope="col" class="detail-column">{{ i18n.t('list.transitions') }}</th><th scope="col" class="actions">{{ i18n.t('venue.actions') }}</th>
       </tr></thead>
       <tbody>
         @for (venue of venues(); track venue.id) {
           <tr><th scope="row">{{ venue.label }}</th>
-            <td class="detail-column"><span class="venue-state">{{ i18n.t(venue.active ? 'venue.activeState' : 'venue.inactiveState') }}</span></td><td class="detail-column">
+            <td class="detail-column">
               @if (scheduledChanges(venue).length > 0) {
                 <ul class="scheduled-changes">
                   @for (change of scheduledChanges(venue); track change.effectiveDate) {

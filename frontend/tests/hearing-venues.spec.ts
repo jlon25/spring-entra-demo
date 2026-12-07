@@ -398,6 +398,21 @@ test('refuses a stale dated status change and requires reload plus a fresh confi
 test('shows all row details in a read-only dialog and returns keyboard focus', async ({ page }) => {
   await login(page);
   await openVenues(page);
+  await expect(page.getByRole('columnheader', { name: 'État', exact: true })).toHaveCount(0);
+  await expect(page.getByText('L’état affiché correspond au jour courant en Suisse (Europe/Zurich).', { exact: true })).toHaveCount(0);
+  for (const width of [1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const language of ['fr', 'de', 'it'] as const) {
+      await page.locator('#language').selectOption(language);
+      const actions = page.locator('tbody tr').first().getByRole('button');
+      await expect(actions).toHaveCount(3);
+      await expect(actions.first()).toHaveAccessibleName(new RegExp('^' + ({ fr: 'Afficher', de: 'Anzeigen', it: 'Mostra' }[language]) + ' '));
+      const boxes = await Promise.all((await actions.all()).map(action => action.boundingBox()));
+      expect(boxes.every(box => box && Math.abs(box.y - boxes[0]!.y) <= 1)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+    }
+  }
+  await page.locator('#language').selectOption('fr');
   const show = page.getByRole('button', { name: /^Afficher / }).first();
   await expect(show).toBeVisible();
   await show.focus(); await page.keyboard.press('Enter');

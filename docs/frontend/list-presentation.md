@@ -14,9 +14,9 @@ Les filtres conservent leurs capacités : actifs/inactifs pour types et lieux ; 
 
 ## Colonnes et présentation mobile
 
-Pour les associations, les colonnes desktop sont **Libellé**, **Langue de base**, **Région géographique**, **État** et **Actions**. Le libellé composé est conservé ; les références et l’état ne sont plus empilés sous ce libellé.
+Pour les associations, les colonnes desktop sont **Libellé**, **Langue de base**, **Région géographique** et **Actions**. Le libellé composé est conservé ; les références ne sont plus empilées sous ce libellé.
 
-Les types gardent leurs colonnes de durée, pause et défenseur. Les lieux séparent état/programmations et actions. Les références langues/régions gardent leurs données propres, sans colonne d’état pour les régions.
+Les types gardent leurs colonnes de durée, pause et défenseur. Les lieux séparent les programmations et les actions. Aucune liste ne comporte de colonne État : les filtres et les actions indiquent le contexte, tandis que la consultation Afficher conserve le détail des états.
 
 Sur mobile, le libellé et les actions sont prioritaires ; les informations masquées dans la vue résumée restent consultables par **Afficher**, y compris en lecture seule. En-têtes et cellules correspondantes sont masqués ensemble. Les textes longs se coupent sans être supprimés.
 
@@ -38,7 +38,7 @@ Les langues, régions, associations et lieux n’acquièrent aucun bouton Suppri
 
 ### États et lieux datés
 
-Le bouton de statut suit l’état propre de la ligne. Une association active dont la langue est inactive explique son indisponibilité séparément : son bouton Désactiver ne doit pas sembler contredire l’état affiché. Réactiver l’association ne force pas le parent.
+Le bouton de statut suit l’état propre de la ligne. Les détails Afficher expliquent l’indisponibilité d’une association dont la langue est inactive. Réactiver l’association ne force pas le parent.
 
 Un lieu affiche une action principale selon son état courant. Sa modale permet de choisir l’état à appliquer à une date, afin de programmer une fermeture puis une réouverture sans attendre la fermeture effective. Les règles Europe/Zurich, dates inclusives, contrôle de version et chronologie restent inchangées.
 

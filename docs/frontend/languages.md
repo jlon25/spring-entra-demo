@@ -1,6 +1,6 @@
 # Gérer les langues et leurs associations
 
-La liste suit le [guide commun de présentation](list-presentation.md) : barre **Afficher — filtre — Nouveau**, colonnes **Libellé / Langue de base / Région géographique / État / Actions** pour les associations, actions **Afficher**, **Modifier** et **Activer/Désactiver** selon les capacités du référentiel. Les langues et régions n’acquièrent aucune suppression.
+La liste suit le [guide commun de présentation](list-presentation.md) : barre **Afficher — filtre — Nouveau**, colonnes **Libellé / Langue de base / Région géographique / Actions** pour les associations, actions **Afficher**, **Modifier** et **Activer/Désactiver** selon les capacités du référentiel. Les langues et régions n’acquièrent aucune suppression.
 
 Les trois onglets utilisent une présentation neutre avec indicateur souligné et navigation clavier, distincte des boutons d’action. Déplacer le focus avec les flèches ou Début/Fin, puis sélectionner avec Entrée/Espace. Sur mobile, le résumé reste consultable intégralement via Afficher.
 

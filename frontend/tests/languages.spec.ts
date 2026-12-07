@@ -125,6 +125,7 @@ test('creates associations from existing references and follows translated refer
       await page.locator('#language').selectOption(language);
       const translated = page.getByRole('row').filter({ has: page.getByRole('button', { name: detailsName(language, renamed[language]), exact: true }) });
       await expect(translated).toContainText(renamed[language]);
+      await expect(page.getByRole('columnheader')).toHaveCount(width <= 640 ? 2 : 4);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
       if (width >= 1440) {
         const boxes = await Promise.all((await translated.getByRole('button').all()).map(button => button.boundingBox()));
