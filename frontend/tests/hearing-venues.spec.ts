@@ -406,7 +406,7 @@ test('shows all row details in a read-only dialog and returns keyboard focus', a
       await page.locator('#language').selectOption(language);
       const actions = page.locator('tbody tr').first().getByRole('button');
       await expect(actions).toHaveCount(3);
-      await expect(actions.first()).toHaveAccessibleName(new RegExp('^' + ({ fr: 'Afficher', de: 'Anzeigen', it: 'Mostra' }[language]) + ' '));
+      await expect(actions.first()).toHaveAccessibleName(({ fr: /^Afficher /, de: / anzeigen$/, it: /^Mostra / }[language]));
       const boxes = await Promise.all((await actions.all()).map(action => action.boundingBox()));
       expect(boxes.every(box => box && Math.abs(box.y - boxes[0]!.y) <= 1)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
