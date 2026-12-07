@@ -168,6 +168,13 @@ class LanguageApiIT {
         assertThat(changed.get("id")).isEqualTo(created.get("id"));
         assertThat(changed.get("code")).isEqualTo(created.get("code"));
         assertThat(changed.get("regionId")).isNull();
+        var replacement = object(request("POST", "/api/language-bases", Map.of("code", uniqueCode(), "labels", labels()), token(WRITE)));
+        links.put("languageId", replacement.get("id")); links.put("version", 1);
+        var reassociated = object(request("PUT", path + "/association", links, token(WRITE)));
+        assertThat(reassociated.get("id")).isEqualTo(created.get("id"));
+        assertThat(reassociated.get("code")).isEqualTo(created.get("code"));
+        assertThat(reassociated.get("languageId")).isEqualTo(replacement.get("id"));
+        assertThat(reassociated.get("labels")).isEqualTo(labels());
     }
 
     @Test
@@ -217,7 +224,7 @@ class LanguageApiIT {
         String path = PATH + "/" + created.get("id");
         assertProblem(request("GET", PATH + "/not-a-uuid", null, token(READ)), 400);
         assertProblem(request("GET", PATH + "/" + UUID.randomUUID(), null, token(READ)), 404);
-        assertThat(request("PUT", path, updateBody(labels(), null, 0), token(WRITE)).statusCode()).isEqualTo(405);
+        assertThat(request("PUT", path, updateBody(labels(), null, 0), token(WRITE)).statusCode()).isEqualTo(403);
         assertThat(object(request("GET", path, null, token(READ)))).isEqualTo(created);
     }
 

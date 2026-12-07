@@ -36,3 +36,6 @@ select { box-sizing: border-box; max-width: 100%; min-width: 0; padding: .6rem; 
 .variant-links dd { margin: 0 0 .35rem; }
 .state { margin: .4rem 0 0; font-weight: 600; }
 input[type="checkbox"] { width: 1.5rem; height: 1.5rem; }
+
+dialog dl, dialog dd { min-width: 0; overflow-wrap: anywhere; }
+dialog dd { margin-inline-start: 1rem; }
