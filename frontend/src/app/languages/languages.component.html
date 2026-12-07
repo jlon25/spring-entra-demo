@@ -81,8 +81,9 @@
     <form [formGroup]="form" (ngSubmit)="save()">
       @if (current.mode === 'status') {
         <p>{{ selected()?.code }} — {{ selected()?.labels?.[i18n.lang()] }}</p>
-        <label for="language-active">{{ i18n.t('language.variantFlag') }}</label>
-        <input id="language-active" type="checkbox" [formControl]="activeChoice">
+        <label for="language-active">{{ i18n.t(kind() === 'bases' ? 'language.baseFlag' : 'language.variantFlag') }}</label>
+        <input id="language-active" type="checkbox" [formControl]="activeChoice" aria-describedby="language-activation-help">
+        <p id="language-activation-help">{{ i18n.t('language.activationHelp') }}</p>
         <p>{{ i18n.t('language.parentRule') }}</p>
       } @else if (current.mode === 'association' || (current.mode === 'create' && kind() === 'variants')) {
         <ng-container [formGroup]="associationForm">
