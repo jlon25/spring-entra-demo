@@ -1,67 +1,73 @@
-# Gérer les langues, régions et variantes dans Angular
+# Gérer les langues et leurs associations
 
-## Accès et organisation
+## Accès et trois onglets
 
-Après connexion, ouvrir **Paramètres → Langues** (allemand **Sprachen**, italien **Lingue**). La route reste `/langues`. Le droit `languages.read` permet la consultation ; `languages.write` permet les créations, modifications, associations et changements d’état. Le backend contrôle chaque requête ; masquer un bouton ne remplace pas une permission.
+Après connexion, ouvrir **Paramètres → Langues**, route `/langues`. La consultation exige `languages.read` ; les écritures exigent aussi `languages.write`. Le backend contrôle chaque appel.
 
-Trois onglets partagent le référentiel :
+- **Associations langue–région** : combinaisons d’une langue et d’une région facultative, avec activation.
+- **Langues** : création et modification des traductions DE/FR/IT, avec activation.
+- **Régions** : création et modification des traductions DE/FR/IT, sans activation.
 
-- **Variantes linguistiques** : choix métier d’une langue de base et d’une région facultative, avec UUID, code local, trois libellés, indicatif facultatif, état propre et état effectif.
-- **Langues de base** : langues communes aux variantes, libellés DE/FR/IT et activation.
-- **Régions géographiques** : pays ou zones, avec code et libellés DE/FR/IT, sans activation.
+Les codes des langues et régions sont définis à leur création et restent immuables. Chaque traduction est obligatoire, non blanche et limitée à 160 unités UTF-16. Une région peut être un pays ou une zone géographique ; elle ne prouve pas une variété dialectale.
 
-Les 86 variantes initiales conservent leurs UUID, codes et traductions. Les créations personnalisées antérieures restent présentes. Les codes sont immuables après création ; une traduction modifiée ne change pas l’identité de l’objet.
+## Créer ou modifier une association
+
+Le formulaire **Nouvelle association langue–région** contient uniquement :
+
+1. Une liste de **langues existantes**, avec sélection obligatoire d’une langue active.
+2. Une liste de **régions**, avec l’option sans région.
+3. Un **aperçu automatique**, dans la langue d’interface.
+
+Exemple : langue Arabe, région Maroc → **Arabe (Maroc)**. Sans région → **Arabe**. Aucun code, indicatif linguistique ni traduction libre ne se saisit sur cette association. Une langue manquante se crée d’abord dans l’onglet Langues ; aucune création implicite n’est proposée.
+
+La modification de l’association change ses références, avec la version réellement lue. Les traductions se modifient exclusivement dans les onglets Langues ou Régions. Elles se répercutent sur l’affichage des associations au prochain chargement, sans changer leurs UUID, liens ni versions propres.
+
+Les détails sont en lecture seule. Les anciennes traductions stockées sur les variantes ne pilotent plus l’affichage et restent conservées comme données historiques. Le code technique des nouvelles associations est généré par le serveur.
 
 ## États et filtres
 
-Les onglets variantes et langues de base affichent **les actifs par défaut**, avec filtres inactifs et tous. Le filtre des variantes utilise leur état effectif :
+Les onglets associations et langues affichent les **actifs par défaut**, avec filtres inactifs et tous. Le filtre des associations utilise leur état effectif :
 
-`effectivement active = variante active ET langue de base active`
+`effectivement active = association active ET langue active`
 
-Désactiver une langue rend ses variantes indisponibles pour une nouvelle sélection sans modifier leurs drapeaux propres. Sa réactivation ne réactive pas les variantes désactivées individuellement. Une variante dont le parent est inactif peut donc rester dans la liste des inactifs après une réactivation propre ; l’écran en explique la raison. Les régions n’ont pas de filtre d’état.
+Désactiver une langue rend ses associations indisponibles pour une nouvelle sélection sans changer leurs drapeaux propres. Sa réactivation ne réactive pas les associations désactivées individuellement. Réactiver une association ne force pas sa langue ; l’écran explique pourquoi elle peut rester effectivement inactive.
 
-Aucune suppression physique n’est proposée. Les anciennes références sont conservées ; ces changements ne modifient pas automatiquement les futures auditions ou compétences. Ces deux fonctionnalités restent à développer.
+Les régions n’ont pas de filtre d’état. Aucune suppression physique ; aucune désactivation ne supprime les anciennes références. Les auditions et compétences d’interprètes restent des fonctionnalités futures.
 
-## Création, édition et association
+## Conflits et accessibilité
 
-Créer une base et, si nécessaire, une région, puis une variante qui les réutilise. Une variante peut n’avoir aucune région. L’option explicite de création d’une base propre conserve la compatibilité des anciens parcours ; elle ne déduit ni pays ni dialecte à partir du texte.
+Sur conflit 409, conserver le brouillon jusqu’au choix explicite de recharger. Le rechargement remplace toutes les références et la version de l’association, ou toutes les traductions et la version du référentiel concerné. Réappliquer seulement le changement voulu, puis confirmer ; aucun réessai silencieux.
 
-Les formulaires de libellés sont distincts de l’action **Associer**, qui modifie seulement la langue de base et la région d’une variante. Les bases inactives ne sont pas des cibles possibles pour une nouvelle association. Le changement d’état utilise une confirmation séparée et la version réellement lue.
-
-L’indicatif linguistique facultatif est une métadonnée, sans preuve de compétence d’un interprète. La langue d’interface choisit les libellés affichés sans modifier les données ni les UUID. Les trois traductions restent obligatoires, non blanches et limitées à 160 unités UTF-16 ; les codes des variantes sont limités à 32 caractères, ceux des bases et régions à 64.
-
-En cas de conflit 409, conserver le brouillon jusqu’à une décision explicite. Le rechargement remplace ensuite tous les champs concernés et la version par les valeurs serveur ; réappliquer seulement le changement voulu et confirmer de nouveau. Aucun réessai silencieux.
+Les modales restent utilisables au clavier : Tab/Shift+Tab, Échap hors opération en cours et restitution du focus. Les actions ont un nom accessible et restent disponibles à partir de 320 pixels CSS. Le changement FR/DE/IT actualise les traductions, l’aperçu et les messages sans effacer le brouillon. Une simulation de viewport ne prouve pas tous les appareils ni le zoom réel.
 
 ## Parcours de vérification
 
-1. Ouvrir les variantes, vérifier L001 et L087, puis changer FR/DE/IT : les libellés suivent l’interface sans reconnexion.
-2. Créer une langue de base fictive, une région fictive et une variante liée, puis une variante sans région.
-3. Modifier une traduction et recharger : UUID, code et association restent stables.
-4. Avec **Associer**, modifier la région ou la retirer, sans changer les traductions.
-5. Désactiver une variante : elle disparaît des actifs et apparaît parmi les inactifs ; la réactiver pour la revoir.
-6. Désactiver une base : vérifier l’état effectif de ses variantes. Réactiver la base et vérifier qu’une variante désactivée individuellement le reste.
-7. Ouvrir deux onglets sur le même objet : une écriture périmée doit recevoir un conflit ; vérifier le brouillon, puis le remplacement complet des champs au rechargement explicite.
-8. Avec un compte en lecture seule, vérifier consultation possible et écritures refusées. Sans droit de lecture, aucun chargement ne doit être tenté.
-9. Vérifier les modales au clavier (Tab, Échap hors opération en cours, restitution du focus) et les listes à 320 pixels CSS. Les contrôles de viewport ne prouvent pas tous les appareils ni le zoom réel.
+1. Créer une langue fictive avec trois traductions et une région fictive avec trois traductions.
+2. Créer une association : vérifier les deux listes, l’aperçu et l’absence de champs code, indicatif ou libellés libres.
+3. Essayer sans langue : la création est refusée. Créer sans région : le libellé contient seulement la langue.
+4. Changer FR/DE/IT : les références et libellés composés suivent la langue d’affichage, sans changer d’UUID.
+5. Modifier une traduction de langue, puis une traduction de région ; recharger les associations et vérifier l’affichage composé, avec liens inchangés.
+6. Modifier une association pour changer ou retirer sa région ; vérifier le libellé obtenu.
+7. Désactiver une association, la retrouver parmi les inactifs et la réactiver. Vérifier aussi le cas d’une langue inactive et l’indépendance des deux états propres.
+8. Dans deux onglets, provoquer un conflit sur la même association ; vérifier brouillon puis remplacement complet au rechargement explicite.
+9. Vérifier consultation en lecture seule, refus des écritures sans scope, clavier, textes longs et largeurs 320, 390, 768, 1024, 1440 et 1920 pixels.
 
-Utiliser des données fictives : les créations restent enregistrées et aucune suppression n’est disponible.
+Utiliser uniquement des données fictives : les créations restent enregistrées et aucune suppression n’est disponible.
 
-## Déploiement et dépendance des PR
+## Mise à jour de la VM
 
-Cette interface dépend du backend normalisé de la **PR #39**. Fusionner d’abord le backend, puis la PR frontend. Pour tester la branche frontend avant fusion, elle inclut déjà ce backend ; ne pas tenter cet écran avec une ancienne API.
-
-Sauvegarder PostgreSQL, conserver `.env` et les volumes, puis reconstruire depuis la branche voulue :
+La PR #39 est déjà fusionnée dans master. La PR #40 est alignée sur master et simplifie maintenant le contrat d’écriture des associations. Reconstruire **API et frontend ensemble**, même si l’objectif initial est ergonomique :
 
 ```sh
 docker compose -f compose.yaml -f compose.postgres.yaml -f compose.frontend.yaml up --build --wait --wait-timeout 240
 ```
 
-Flyway applique V10 une seule fois au démarrage ; V1–V9 restent inchangées. Après le renommage de table, revenir à une ancienne API nécessite une restauration cohérente de la sauvegarde. Ne pas effacer le volume ni changer l’historique Flyway.
+Conserver `.env` et les volumes. Cette révision ne modifie aucune migration V1–V10 et n’ajoute aucune migration. Si V10 est déjà appliquée, elle ne doit pas être rejouée. Une base plus ancienne recevra la V10 inchangée au démarrage ; sauvegarder avant une évolution de schéma.
 
-Les droits `languages.read` et `languages.write` existent déjà ; aucun nouveau paramètre `.env`. Un ancien JWT ne reçoit pas de nouveaux droits automatiquement : se reconnecter si nécessaire. Le tunnel reste celui des ports 8080, 9000 et 4200.
+Aucun nouveau scope ni paramètre `.env`. Le tunnel des ports 8080, 9000 et 4200 reste valable. L’ancien frontend de saisie libre et la nouvelle API ne doivent pas être déployés séparément.
 
 ## Preuves et limites
 
-Les tests Angular avec HTTP simulé vérifient les états, formulaires et erreurs ; ils ne prouvent ni PostgreSQL ni la validation d’un JWT. Les parcours navigateur métier utilisent les vrais services et une base PostgreSQL. Les résultats effectivement obtenus, associés au commit, sont dans la PR et sa CI.
+Les tests Angular avec HTTP simulé vérifient formulaires, états et erreurs, sans prouver PostgreSQL ni JWT. Les tests d’intégration et parcours navigateur métier utilisent PostgreSQL et des JWT signés. Les résultats réellement exécutés et leur commit figurent dans la PR/CI.
 
-Voir le [contrat API](../api/languages.md) et le [modèle partagé](../domain/language-variants.md). Aucun moteur d’appariement, niveau de compétence, import ou déploiement distant automatique n’est ajouté.
+Voir le [contrat API](../api/languages.md) et le [modèle partagé](../domain/language-variants.md). Aucun moteur d’appariement, import, modèle dialectal ou déploiement automatique n’est ajouté.

@@ -1,47 +1,51 @@
-# Langues, régions et variantes linguistiques
+# Langues, régions et associations
 
-## Décision et limites
+## Décision
 
-Décision validée avec l’utilisateur le 2 décembre 2026 : une audition choisira une **variante linguistique**, association d’une langue de base et, facultativement, d’une région. Un interprète pourra déclarer plusieurs compétences vers ces mêmes variantes, chacune avec son propre niveau.
+Une audition choisira une **association langue–région** possédant son UUID propre : langue obligatoire, région facultative. Un interprète pourra déclarer plusieurs compétences vers ces mêmes associations, avec un niveau propre à chaque compétence.
 
-Cette première tranche normalise le référentiel et prépare ses API. Les auditions, intervenants, niveaux de compétence et leur écran ne sont pas implémentés ici. La PR frontend dépendante ajoute les trois vues de gestion dans Angular ; l’écran reste sur la route /langues.
+La révision UX de la PR #40 simplifie la décision initiale du 2 décembre 2026 : les associations n’ont plus de libellés libres indépendants. Leur affichage est calculé depuis les traductions des références. Les auditions, intervenants, niveaux et directions d’interprétation restent à développer.
 
-## Responsabilités des données
+## Responsabilités
 
-- **Langue de base** : identité et libellés DE/FR/IT de la langue, état actif et version.
-- **Région** : pays ou zone géographique, avec code local et libellés DE/FR/IT. Une zone peut couvrir plusieurs pays ; aucune adresse ni résidence d’interprète n’est déduite.
-- **Variante linguistique** : identifiant propre, langue de base obligatoire, région facultative, code local, libellés DE/FR/IT, indicatif linguistique facultatif, état actif propre et version.
+| Objet | Données éditables |
+| --- | --- |
+| Langue | Code local à la création, traductions DE/FR/IT, activation. |
+| Région | Code local à la création, traductions DE/FR/IT. |
+| Association | Langue existante obligatoire, région existante facultative, activation. |
 
-La région ne définit pas à elle seule un dialecte. Plusieurs variantes peuvent partager une langue et une région : aucune unicité sur ce couple et aucune génération de toutes les combinaisons possibles. Badini, Kurmanci et Sorani ne sont pas fusionnés sur le seul critère du pays. Cantonais et mandarin restent distincts. Le regroupement documentaire des variantes tibétaines ne prouve aucune intercompréhension.
+Chaque objet conserve UUID et version ; les codes sont immuables. Le code d’une nouvelle association est généré par le serveur et ne se saisit pas dans son formulaire. Une langue manquante se crée explicitement dans l’onglet Langues ; aucune base implicite n’est créée lors de l’association.
 
-Les codes locaux et UUID identifient les objets ; les indicatifs linguistiques sont des métadonnées, sans règle automatique de compétence ou de traduction. Le catalogue commence par les langues nécessaires aux données existantes ; il ne prétend pas couvrir toutes les langues du monde.
+Dans chaque langue d’interface, l’affichage est **langue (région)** ou **langue** sans région. Modifier une traduction actualise l’affichage sans modifier UUID, liens ni version propre de l’association. Les anciennes traductions de variante restent conservées en stockage comme données historiques ; elles ne pilotent plus cet affichage.
+
+Une région est un pays ou une zone, éventuellement transnationale, et non une preuve de dialecte. Aucun produit cartésien ni équivalence automatique n’est construit. Les variantes héritées ne sont pas fusionnées ou dédupliquées dans cette révision. Un véritable besoin de distinction dialectale fera l’objet d’un modèle explicite ; il ne doit pas être dissimulé dans un libellé libre d’association.
+
+Le catalogue commence par les données nécessaires à la liste existante, sans prétendre couvrir toutes les langues du monde. Les lieux de résidence des interprètes et le calcul des trajets sont séparés de ces régions linguistiques.
 
 ## Activation
 
-Activation et désactivation sont immédiates, avec contrôle de version :
+Les changements sont immédiats, avec version :
 
-`variante sélectionnable = langue de base active ET variante active`
+`association sélectionnable = langue active ET association active`
 
-Désactiver une langue de base rend ses variantes indisponibles pour les futures sélections sans réécrire leur état propre. Réactiver la langue rend de nouveau sélectionnables ses variantes restées actives, mais ne réactive pas celles qui avaient été désactivées individuellement. Désactiver une variante ne désactive ni sa langue ni ses voisines.
+Désactiver la langue masque ses associations pour les nouvelles sélections sans réécrire leurs états propres. Réactiver la langue ne réactive pas les associations désactivées individuellement ; réactiver une association ne réactive pas la langue. Les régions n’ont pas d’activation dans cette tranche.
 
-Les régions n’ont pas d’état d’activation dans cette tranche. Il n’existe aucune suppression physique dans ces trois API. Les références restent lisibles ; une désactivation ne supprime ni ne remplace les anciennes références. Lorsque les auditions seront développées, leur création et les changements de variante devront vérifier cet état au backend. La politique applicable aux autres modifications d’une audition historique devra être précisée à cette étape.
+Aucune suppression physique. Les références restent lisibles ; une désactivation ne remplace ni ne supprime les références existantes. La future API d’auditions devra vérifier l’état effectif pour une création ou un changement d’association. La politique applicable aux autres modifications d’une audition historique reste à préciser.
 
-## Migration et compatibilité
+## Conservation et contrat
 
-V10 complète les migrations V1–V9 sans les modifier. La table existante est renommée en `auditions.language_variant` ; les UUID, codes, traductions, indicatifs, provenance et versions sont conservés. Le schéma `auditions` reste un espace de noms technique commun : il ne réserve pas ces langues aux auditions.
+V9 a créé le référentiel initial ; V10, déjà livrée par la PR #39, a renommé la table en `auditions.language_variant` et ajouté `language_base` et `geographic_region`. Ce schéma est commun aux futures auditions et compétences. Les 86 UUID initiaux, codes, provenance, versions et données personnalisées ont été conservés.
 
-Les 86 variantes initiales sont associées par un mapping explicite de leur rang de provenance. Une traduction ou un indicatif modifié ne doit pas changer ce rapprochement. Les entrées personnalisées sont conservées avec une langue de base propre et aucune région déduite automatiquement ; un rapprochement ultérieur doit être explicite.
+La révision UX ne modifie aucune migration V1–V10 et ne supprime aucune colonne ni traduction historique. Les lectures composent les libellés depuis les références par jointure ; elles ne dépendent plus des anciens libellés d’association.
 
-L’API `/api/languages` reste celle des variantes pour préserver les clients existants. Les anciens appels de création restent acceptés et créent une langue de base propre lorsqu’aucune association n’est fournie. Les nouveaux clients pourront réutiliser une langue et une région existantes. Les contrats exacts sont dans [l’API des langues](../api/languages.md).
+L’API historique `/api/languages` reste la ressource des associations, mais son contrat d’écriture est simplifié : POST avec références uniquement et retrait du PUT de libellés libres. API et frontend doivent être reconstruits ensemble. Voir le [contrat HTTP](../api/languages.md) et le [guide Angular](../frontend/languages.md).
 
-Sauvegarder avant migration, garder `.env` et les volumes, puis reconstruire les services. Aucun retour arrière vers une ancienne API utilisant `language_ref` ne doit être tenté sur la base migrée : prévoir une restauration cohérente de la sauvegarde pour revenir à cette version. Ne pas modifier les checksums Flyway ni effacer le volume pour contourner un échec.
+## Futurs usages
 
-## Prochaines références
+La future audition conservera l’UUID de l’association, et non deux références indépendantes pouvant former une combinaison inexistante. La future association interprète–association linguistique portera le niveau de compétence ; ce niveau n’appartient ni à la langue ni à la région.
 
-La future audition conservera l’UUID de la variante, et non deux sélections indépendantes pouvant former une combinaison inexistante. La future association interprète–variante portera son niveau de compétence ; ce niveau n’appartient ni à la langue, ni à la région, ni à la variante elle-même.
+Les directions d’interprétation vers FR/DE/IT seront explicites. Le partage d’une langue ne prouve ni la maîtrise de toutes ses variantes ni un niveau de compétence. Les métadonnées historiques IANA ne remplacent pas cette déclaration.
 
-Les directions d’interprétation vers FR/DE/IT seront explicites. Le partage d’une langue de base ne rend pas automatiquement un interprète compétent pour toutes ses variantes. Les lieux de résidence et le calcul des trajets restent séparés.
+## Sources techniques de la migration déjà livrée
 
-## Sources techniques
-
-Documentation PostgreSQL **18**, sections [modification des tables](https://www.postgresql.org/docs/18/ddl-alter.html) et [contraintes](https://www.postgresql.org/docs/18/ddl-constraints.html), consultées le 2 décembre 2026 : renommage et ajout de colonnes pour préserver les données ; clés étrangères pour les liens entre tables. L’état effectif dépend de deux tables et se calcule par jointure, sans CHECK inter-table fragile.
+Documentation PostgreSQL **18**, sections [modification des tables](https://www.postgresql.org/docs/18/ddl-alter.html) et [contraintes](https://www.postgresql.org/docs/18/ddl-constraints.html), consultées le 2 décembre 2026 pour V10 : renommage et ajout de colonnes pour conserver les données ; clés étrangères pour les liens. La simplification UX n’ajoute aucune nouvelle migration.

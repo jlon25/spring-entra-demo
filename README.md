@@ -55,7 +55,7 @@ Contrat de connexion : `POST http://127.0.0.1:9000/token`, `Content-Type: applic
 | `GET /api/hearing-venues` et `GET /api/hearing-venues/{id}` | Profil `postgres`, droit `hearing-venues.read` |
 | `POST /api/hearing-venues`, `PUT /api/hearing-venues/{id}` et `PUT /api/hearing-venues/{id}/status` | Profil `postgres`, droit `hearing-venues.write` |
 | `GET /api/languages` et `GET /api/languages/{id}` | Profil `postgres`, droit `languages.read` |
-| `POST /api/languages`, `PUT /api/languages/{id}`, `PUT /api/languages/{id}/association` et `PUT /api/languages/{id}/status` | Profil `postgres`, droit `languages.write` |
+| `POST /api/languages`, `PUT /api/languages/{id}/association` et `PUT /api/languages/{id}/status` | Profil `postgres`, droit `languages.write` |
 | `GET /api/language-bases` et `GET /api/language-bases/{id}` ; `GET /api/geographic-regions` et `GET /api/geographic-regions/{id}` | Profil `postgres`, droit `languages.read` |
 | `POST /api/language-bases`, `PUT /api/language-bases/{id}`, `PUT /api/language-bases/{id}/status` ; `POST /api/geographic-regions` et `PUT /api/geographic-regions/{id}` | Profil `postgres`, droit `languages.write` |
 | Toute autre route ou méthode | Refusée par défaut |
@@ -390,6 +390,8 @@ Après sauvegarde, reconstruire **API, simulateur et frontend** avec les fichier
 
 Le référentiel est désormais partagé entre les futures auditions et compétences des interprètes : langue de base, région facultative et variante possédant son UUID propre. Les 86 identifiants existants et les données personnalisées sont conservés par V10 ; voir le [modèle](docs/domain/language-variants.md) et le [contrat API](docs/api/languages.md).
 
-Une variante n’est sélectionnable que si elle et sa langue de base sont actives. **Paramètres → Langues** propose trois onglets : variantes linguistiques, langues de base et régions géographiques. Les variantes et bases affichent les actifs par défaut ; leurs filtres permettent de retrouver les inactifs pour les réactiver. Voir le [guide de gestion](docs/frontend/languages.md).
+Une variante n’est sélectionnable que si elle et sa langue de base sont actives. **Paramètres → Langues** propose trois onglets : associations langue–région, langues et régions. Une association se crée en choisissant une langue existante et une région facultative ; son libellé est composé automatiquement dans chaque langue d’interface. Aucun code, indicatif ou libellé libre n’est saisi dans ce formulaire. Les associations et langues affichent les actifs par défaut ; les filtres permettent de retrouver les inactifs pour les réactiver. Voir le [guide de gestion](docs/frontend/languages.md).
+
+La révision de la PR #40 exige de reconstruire API et frontend ensemble : son POST d’association reçoit les références uniquement, et l’édition libre des libellés d’association est retirée. Aucune migration V1–V10 n’est modifiée ni ajoutée pour cette simplification ; les données historiques restent conservées.
 
 Avant d’appliquer V10, effectuer la sauvegarde PostgreSQL décrite ci-dessus. Après renommage de la table, revenir à une ancienne API nécessite de restaurer une sauvegarde cohérente ; revenir seulement à l’ancienne image ne suffit pas. Conserver les volumes et `.env`.
