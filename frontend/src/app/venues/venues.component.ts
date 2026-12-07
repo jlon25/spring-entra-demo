@@ -1,3 +1,4 @@
+import { ListIconComponent } from '../shared/list-icon.component';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, OnInit, signal, ViewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -8,7 +9,7 @@ import { I18nService, type LocalizedMessage } from '../i18n/i18n.service';
 import { HearingVenue, VenuesService } from './venues.service';
 
 @Component({
-  selector: 'app-venues', imports: [ReactiveFormsModule],
+  selector: 'app-venues', imports: [ReactiveFormsModule, ListIconComponent],
   templateUrl: './venues.component.html', styleUrl: './venues.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -42,6 +43,27 @@ export class VenuesComponent implements OnInit {
       return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? null : { date: true };
     }] })
   });
+  readonly viewing = signal<HearingVenue | null>(null);
+  @ViewChild('viewDialog') private viewDialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('viewClose') private viewClose?: ElementRef<HTMLButtonElement>;
+  private viewTrigger: HTMLElement | null = null;
+  view(venue: HearingVenue, event?: Event): void {
+    if (!this.auth.hasScope('hearing-venues.read') || this.editor() || this.statusEditor() || this.viewing() || this.loading()) return;
+    this.viewTrigger = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.viewing.set(venue);
+    afterNextRender(() => { this.viewDialog?.nativeElement.showModal(); this.viewClose?.nativeElement.focus(); }, { injector: this.injector });
+  }
+  closeView(event?: Event): void {
+    event?.preventDefault();
+    this.viewDialog?.nativeElement.close(); this.viewing.set(null);
+    const trigger = this.viewTrigger; this.viewTrigger = null;
+    afterNextRender(() => { if (trigger?.isConnected) trigger.focus(); else this.title?.nativeElement.focus(); }, { injector: this.injector });
+  }
+  chooseStatus(event: Event): void {
+    const target = this.statusEditor();
+    if (!target || this.statusSaving() || this.statusReloading() || !(event.target instanceof HTMLSelectElement)) return;
+    this.statusEditor.set({ ...target, active: event.target.value === 'active' });
+  }
   today = venueToday;
   scheduledChanges(venue: HearingVenue) { return venue.statusChanges.filter(change => change.effectiveDate >= venueToday()); }
   replacementDate(): boolean {
@@ -49,7 +71,7 @@ export class VenuesComponent implements OnInit {
     return !!target?.venue.statusChanges.some(change => change.effectiveDate === this.statusForm.controls.effectiveDate.value);
   }
   setFilter(active: boolean): void {
-    if (this.editor() || this.statusEditor() || this.loading() || active === this.activeFilter()) return;
+    if (this.viewing() || this.editor() || this.statusEditor() || this.loading() || active === this.activeFilter()) return;
     this.activeFilter.set(active);
     this.statusMessage.set(null);
     this.load();
@@ -105,7 +127,7 @@ export class VenuesComponent implements OnInit {
     this.focusEditor();
   }
   private canOpen(): boolean {
-    return this.auth.hasScope('hearing-venues.write') && !this.editor() && !this.statusEditor() && !this.saving() && !this.reloading() && !this.statusSaving() && !this.statusReloading();
+    return !this.viewing() && this.auth.hasScope('hearing-venues.write') && !this.editor() && !this.statusEditor() && !this.saving() && !this.reloading() && !this.statusSaving() && !this.statusReloading();
   }
   cancel(): void {
     if (this.saving() || this.reloading()) return;

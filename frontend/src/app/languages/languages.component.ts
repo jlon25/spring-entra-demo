@@ -1,3 +1,4 @@
+import { ListIconComponent } from '../shared/list-icon.component';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, OnInit, signal, ViewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -12,7 +13,7 @@ const requiredLabel = (control: { value: unknown }) => typeof control.value === 
   && control.value.trim().length > 0 && control.value.trim().length <= 160 ? null : { label: true };
 
 @Component({
-  selector: 'app-languages', imports: [ReactiveFormsModule],
+  selector: 'app-languages', imports: [ReactiveFormsModule, ListIconComponent],
   templateUrl: './languages.component.html', styleUrl: './languages.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -55,9 +56,28 @@ export class LanguagesComponent implements OnInit {
     if (!base) return this.i18n.t('language.chooseBase');
     return base.labels[this.i18n.lang()] + (region ? ' (' + region.labels[this.i18n.lang()] + ')' : '');
   }
+  readonly focusedTab = signal<CatalogueKind>('variants');
+  tabKeydown(event: KeyboardEvent, tab: CatalogueKind): void {
+    if (this.editor() || this.loading()) return;
+    const index = this.tabs.indexOf(tab);
+    let next: number;
+    switch (event.key) {
+      case 'ArrowLeft': next = (index + this.tabs.length - 1) % this.tabs.length; break;
+      case 'ArrowRight': next = (index + 1) % this.tabs.length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = this.tabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    this.focusedTab.set(this.tabs[next]);
+    const button = event.currentTarget;
+    if (button instanceof HTMLElement) {
+      button.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+    }
+  }
   changeKind(kind: CatalogueKind): void {
     if (this.editor() || this.loading()) return;
-    this.kind.set(kind); if (kind === 'variants') this.loadOptions(); this.filter.set('active'); this.clearFeedback(); this.load();
+    this.focusedTab.set(kind); this.kind.set(kind); if (kind === 'variants') this.loadOptions(); this.filter.set('active'); this.clearFeedback(); this.load();
   }
   private loadOptions(): void {
     this.optionsLoading.set(true);

@@ -1,14 +1,18 @@
 <section class="panel">
   <h1 #listTitle tabindex="-1">{{ i18n.t('language.title') }}</h1>
   <p>{{ i18n.t('language.intro') }}</p>
-  <nav class="catalogue-tabs" [attr.aria-label]="i18n.t('language.catalogues')">
+  <nav class="catalogue-tabs" role="tablist" [attr.aria-label]="i18n.t('language.catalogues')">
     @for (tab of tabs; track tab) {
-      <button type="button" [attr.aria-pressed]="kind() === tab" [disabled]="!!editor() || loading()" (click)="changeKind(tab)">{{ i18n.t(tab === 'variants' ? 'language.variants' : tab === 'bases' ? 'language.bases' : 'language.regions') }}</button>
+      <button type="button" role="tab" [id]="'catalogue-tab-' + tab" [attr.aria-controls]="'catalogue-panel-' + tab" [attr.aria-selected]="kind() === tab" [tabIndex]="focusedTab() === tab ? 0 : -1" (focus)="focusedTab.set(tab)" (keydown)="tabKeydown($event, tab)" [disabled]="!!editor() || loading()" (click)="changeKind(tab)">{{ i18n.t(tab === 'variants' ? 'language.variants' : tab === 'bases' ? 'language.bases' : 'language.regions') }}</button>
     }
   </nav>
+  @for (tab of tabs; track tab) {
+    <div role="tabpanel" [id]="'catalogue-panel-' + tab" [attr.aria-labelledby]="'catalogue-tab-' + tab" [hidden]="kind() !== tab" tabindex="0">
+    @if (kind() === tab) {
+  <div class="list-toolbar">
   @if (kind() !== 'regions') {
     <label for="language-filter">{{ i18n.t('language.filter') }}</label>
-    <select id="language-filter" [value]="filter()" (change)="filter.set($any($event.target).value)">
+    <select id="language-filter" [value]="filter()" (change)="filter.set($any($event.target).value)" [disabled]="!!editor() || loading()">
       <option value="active">{{ i18n.t('language.activeOnly') }}</option>
       <option value="inactive">{{ i18n.t('language.inactiveOnly') }}</option>
       <option value="all">{{ i18n.t('language.all') }}</option>
@@ -16,9 +20,10 @@
   }
   @if (auth.hasScope('languages.read')) {
     @if (auth.hasScope('languages.write')) {
-      <button type="button" (click)="create($event)" [disabled]="loading() || !!editor() || optionsLoading()">{{ i18n.t(kind() === 'variants' ? 'language.new' : kind() === 'bases' ? 'language.newBase' : 'language.newRegion') }}</button>
+      <button type="button" (click)="create($event)" [disabled]="loading() || !!editor() || optionsLoading()">{{ i18n.t('list.new') }}</button>
     } @else { <p>{{ i18n.t('language.readonly') }}</p> }
   }
+  </div>
   @if (notice()) { <p role="status">{{ notice() }}</p> }
   @if (loading()) { <p role="status">{{ i18n.t('language.loading') }}</p> }
   @if (loadError()) {
@@ -30,23 +35,30 @@
     @else {
       <table>
         <caption>{{ i18n.t('language.caption') }}</caption>
-        <thead><tr>@if (kind() !== 'variants') { <th scope="col" class="code">{{ i18n.t('language.code') }}</th> }<th scope="col">{{ i18n.t('language.label') }}</th><th scope="col" class="actions">{{ i18n.t('language.actions') }}</th></tr></thead>
+        <thead><tr>
+          @if (kind() !== 'variants') { <th scope="col" class="code detail-column">{{ i18n.t('language.code') }}</th> }
+          <th scope="col">{{ i18n.t('language.label') }}</th>
+          @if (kind() === 'variants') { <th scope="col" class="detail-column">{{ i18n.t('language.base') }}</th> }
+          @if (kind() === 'variants') { <th scope="col" class="detail-column">{{ i18n.t('language.optionalRegion') }}</th> }
+          @if (kind() !== 'regions') { <th scope="col" class="detail-column">{{ i18n.t('list.state') }}</th> }
+          <th scope="col" class="actions">{{ i18n.t('language.actions') }}</th>
+        </tr></thead>
         <tbody>
           @for (item of visible(); track item.id) {
             <tr>
-              @if (kind() !== 'variants') { <th scope="row" class="code">{{ item.code }}</th> }
-              <td>{{ item.labels[i18n.lang()] }}
-                @if (kind() === 'variants') {
-                  <dl class="variant-links"><dt>{{ i18n.t('language.base') }}</dt><dd>{{ labelFor(item.languageId, bases()) }}</dd>
-                    <dt>{{ i18n.t('language.region') }}</dt><dd>{{ labelFor(item.regionId, regions()) }}</dd></dl>
-                }
-                @if (kind() !== 'regions') { <p class="state">{{ i18n.t(isActive(item) ? 'language.active' : 'language.inactive') }}</p>
-                  @if (item.active === true && item.effectiveActive === false) { <p>{{ i18n.t('language.parentInactive') }}</p> } }
-              </td>
+              @if (kind() !== 'variants') { <td class="code detail-column">{{ item.code }}</td> }
+              <th scope="row">
+                {{ item.labels[i18n.lang()] }}
+              </th>
+              @if (kind() === 'variants') { <td class="detail-column">{{ labelFor(item.languageId, bases()) }}</td><td class="detail-column">{{ labelFor(item.regionId, regions()) }}</td> }
+              @if (kind() !== 'regions') { <td class="detail-column">
+                {{ i18n.t(item.active === false ? 'language.inactive' : 'language.active') }}
+                @if (item.active === true && item.effectiveActive === false) { <p>{{ i18n.t('language.parentInactive') }}</p> }
+              </td> }
               <td><div class="row-actions">
-                <button type="button" class="row-action" [attr.aria-label]="i18n.t('language.detailsName', {code: kind() === 'variants' ? item.labels[i18n.lang()] : item.code})" (click)="open(item, 'view', $event)" [disabled]="!!editor() || optionsLoading()">
+                <button type="button" class="row-action" [attr.aria-label]="i18n.t('list.showName', {label: item.labels[i18n.lang()]})" (click)="open(item, 'view', $event)" [disabled]="!!editor() || optionsLoading()">
                   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
-                  <span class="action-label">{{ i18n.t('language.details') }}</span>
+                  <span class="action-label">{{ i18n.t('list.show') }}</span>
                 </button>
                 @if (auth.hasScope('languages.write')) {
                   @if (kind() !== 'variants') { <button type="button" class="row-action" [attr.aria-label]="i18n.t('language.editName', {code: kind() === 'variants' ? item.labels[i18n.lang()] : item.code})" (click)="open(item, 'edit', $event)" [disabled]="!!editor() || optionsLoading()">
@@ -54,13 +66,13 @@
                     <span class="action-label">{{ i18n.t('language.edit') }}</span>
                   </button> }
                   @if (kind() === 'variants') {
-                    <button type="button" class="row-action" [attr.aria-label]="i18n.t('language.associateName', {code: kind() === 'variants' ? item.labels[i18n.lang()] : item.code})" (click)="settings(item, 'association', $event)" [disabled]="!!editor() || optionsLoading()">
-                      <span aria-hidden="true">↔</span><span class="action-label">{{ i18n.t('language.associate') }}</span>
+                    <button type="button" class="row-action" [attr.aria-label]="i18n.t('language.editName', {code: item.labels[i18n.lang()]})" (click)="settings(item, 'association', $event)" [disabled]="!!editor() || optionsLoading()">
+                      <app-list-icon name="edit"/><span class="action-label">{{ i18n.t('language.edit') }}</span>
                     </button>
                   }
                   @if (kind() !== 'regions') {
                     <button type="button" class="row-action" [attr.aria-label]="i18n.t(item.active === false ? 'language.activateName' : 'language.deactivateName', {code: kind() === 'variants' ? item.labels[i18n.lang()] : item.code})" (click)="settings(item, 'status', $event)" [disabled]="!!editor() || optionsLoading()">
-                      <span aria-hidden="true">⏻</span><span class="action-label">{{ i18n.t(item.active === false ? 'language.activate' : 'language.deactivate') }}</span>
+                      <app-list-icon [name]="item.active === false ? 'play' : 'pause'"/><span class="action-label">{{ i18n.t(item.active === false ? 'language.activate' : 'language.deactivate') }}</span>
                     </button>
                   }
                 }
@@ -70,6 +82,9 @@
         </tbody>
       </table>
     }
+  }
+    }
+    </div>
   }
 </section>
 
@@ -105,6 +120,8 @@
           <dt>{{ i18n.t('language.it') }}</dt><dd>{{ selected()?.labels?.it }}</dd></dl>
         <p>{{ i18n.t('language.base') }}: {{ labelFor(selected()?.languageId, bases()) }}</p>
         <p>{{ i18n.t('language.region') }}: {{ labelFor(selected()?.regionId, regions()) }}</p>
+        <p>{{ i18n.t('list.state') }}: {{ i18n.t(selected()?.active === false ? 'language.inactive' : 'language.active') }}</p>
+        @if (selected()?.active === true && selected()?.effectiveActive === false) { <p>{{ i18n.t('language.parentInactive') }}</p> }
       } @else {
 
       <label for="language-code">{{ i18n.t('language.code') }}</label>

@@ -92,3 +92,21 @@ footer { margin-block: 2rem; color: #425868; }
 }
 
 .settings-icon { width: 1.25rem; height: 1.25rem; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Shared list controls; modal and navigation buttons retain their own variants. */
+.list-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-block: 1rem; min-width: 0; }
+.list-toolbar select { min-width: 0; max-width: 100%; min-height: 2.75rem; padding: .375rem .5rem; border: 1px solid #647581; border-radius: .25rem; background: white; color: inherit; }
+.list-toolbar > button { min-height: 2.75rem; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.row-actions button { display: inline-flex; align-items: center; justify-content: center; gap: .375rem; min-height: 2rem; padding: .375rem .625rem; font-size: .875rem; line-height: 1.25; color: #145e7c; background: #f0f7fa; border: 1px solid #9ab9c9; border-radius: .25rem; }
+.row-actions button:hover:not(:disabled) { background: #edf4f7; }
+.row-actions .button-danger { color: #9c2323; border-color: #bc6c6c; }
+.row-actions .button-danger:hover:not(:disabled) { background: #fff0f0; }
+@media (max-width: 40rem) {
+  .detail-column { display: none; }
+  .row-actions { justify-content: flex-end; }
+  .row-actions button { width: 2.75rem; min-width: 2.75rem; min-height: 2.75rem; padding: .5rem; }
+  .row-actions .action-label { display: none; }
+}
+
+dialog dl, dialog dd { min-width: 0; overflow-wrap: anywhere; }

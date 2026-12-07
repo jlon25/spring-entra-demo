@@ -39,7 +39,7 @@ async function selectState(page: Page, active: boolean): Promise<void> {
 }
 
 async function create(page: Page, label: string): Promise<{ id: string; active: boolean; version: number }> {
-  await page.getByRole('button', { name: 'Nouveau type', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau', exact: true }).click();
   await page.getByLabel('Libellé', { exact: true }).fill(label);
   await page.getByLabel('Durée (minutes)', { exact: true }).fill('60');
   await page.getByLabel('Pause minimale (minutes)', { exact: true }).fill('0');

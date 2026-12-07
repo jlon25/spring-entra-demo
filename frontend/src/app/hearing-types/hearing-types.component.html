@@ -1,19 +1,19 @@
 <section aria-labelledby="types-title">
   <h1 #listTitle id="types-title" tabindex="-1">{{ i18n.t('hearing.title') }}</h1>
   <p>{{ i18n.t('hearing.description') }}</p>
-  <div class="status-filter">
-    <label for="type-status-filter">{{ i18n.t('hearing.filter') }}</label>
+  <div class="list-toolbar">
+    <label for="type-status-filter">{{ i18n.t('list.filter') }}</label>
     <select id="type-status-filter" [value]="activeFilter() ? 'active' : 'inactive'"
-      (change)="changeFilter($event)" [disabled]="saving() || reloading() || deleting() || changingStatus() || editor() !== null || deletion() !== null || stateChange() !== null">
+      (change)="changeFilter($event)" [disabled]="!!viewing() || saving() || reloading() || deleting() || changingStatus() || editor() !== null || deletion() !== null || stateChange() !== null">
       <option value="active">{{ i18n.t('hearing.activeTypes') }}</option>
       <option value="inactive">{{ i18n.t('hearing.inactiveTypes') }}</option>
     </select>
-  </div>
   @if (auth.hasScope('hearing-types.write')) {
-    <button type="button" (click)="create($event)" [disabled]="saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null">{{ i18n.t('hearing.new') }}</button>
+    <button type="button" (click)="create($event)" [disabled]="!!viewing() || saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null">{{ i18n.t('list.new') }}</button>
   } @else {
     <p>{{ i18n.t('hearing.readonly') }}</p>
   }
+  </div>
   @if (status() && editor() === null) { <p role="status">{{ status() }}</p> }
   <div [attr.aria-busy]="loading()">
     @if (loading()) { <p role="status">{{ i18n.t('hearing.loading') }}</p> }
@@ -30,7 +30,7 @@
           <thead><tr>
             <th scope="col">{{ i18n.t('hearing.label') }}</th><th class="detail-column" scope="col">{{ i18n.t('hearing.duration') }}</th>
             <th class="detail-column" scope="col">{{ i18n.t('hearing.pause') }}</th><th class="detail-column" scope="col">{{ i18n.t('hearing.defender') }}</th>
-            @if (auth.hasScope('hearing-types.write')) { <th scope="col">{{ i18n.t('hearing.actions') }}</th> }
+            <th scope="col">{{ i18n.t('hearing.actions') }}</th>
           </tr></thead>
           <tbody>
             @for (type of types(); track type.id) {
@@ -38,11 +38,12 @@
                 <th scope="row">{{ type.label }}</th>
                 <td class="detail-column">{{ type.durationMinutes }}</td><td class="detail-column">{{ type.pauseMinutes }}</td>
                 <td class="detail-column">{{ i18n.t(type.defenderRequired ? 'hearing.required' : 'hearing.notRequired') }}</td>
-                @if (auth.hasScope('hearing-types.write')) {
                   <td class="actions-cell">
                     <div class="row-actions">
+                      @if (auth.hasScope('hearing-types.read')) { <button type="button" (click)="view(type, $event)" [disabled]="!!viewing() || !!editor() || !!deletion() || !!stateChange() || loading()" [attr.aria-label]="i18n.t('list.showName', {label: type.label})"><app-list-icon name="eye"/><span class="action-label">{{ i18n.t('list.show') }}</span></button> }
+                @if (auth.hasScope('hearing-types.write')) {
                       <button type="button" class="button-secondary" (click)="edit(type, $event)"
-                        [disabled]="saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null"
+                        [disabled]="!!viewing() || saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null"
                         [attr.aria-label]="i18n.t('hearing.editLabel', { label: type.label })" [attr.title]="i18n.t('hearing.editLabel', { label: type.label })">
                         <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
                           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -51,7 +52,7 @@
                         <span class="action-label">{{ i18n.t('hearing.edit') }}</span>
                       </button>
                       <button type="button" class="button-danger" (click)="requestDeletion(type, $event)"
-                        [disabled]="saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null"
+                        [disabled]="!!viewing() || saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null"
                         [attr.aria-label]="i18n.t('hearing.deleteLabel', { label: type.label })" [attr.title]="i18n.t('hearing.deleteLabel', { label: type.label })">
                         <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
                           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -60,18 +61,18 @@
                         <span class="action-label">{{ i18n.t('hearing.delete') }}</span>
                       </button>
                       <button type="button" class="button-secondary" (click)="requestStatusChange(type, $event)"
-                        [disabled]="saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null"
+                        [disabled]="!!viewing() || saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null"
                         [attr.aria-label]="i18n.t(type.active ? 'hearing.deactivateLabel' : 'hearing.activateLabel', { label: type.label })"
                         [attr.title]="i18n.t(type.active ? 'hearing.deactivateLabel' : 'hearing.activateLabel', { label: type.label })">
                         <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
                           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          @if (type.active) { <path d="M6 5h4v14H6ZM14 5h4v14h-4Z" fill="currentColor" stroke="none" /> } @else { <path d="m8 4 12 8-12 8Z" /> }
+                          @if (type.active) { <path d="M6 5h4v14H6ZM14 5h4v14h-4Z" fill="currentColor" stroke="none" /> } @else { <path d="m8 4 12 8-12 8Z" fill="currentColor" stroke="none" /> }
                         </svg>
                         <span class="action-label">{{ i18n.t(type.active ? 'hearing.deactivate' : 'hearing.activate') }}</span>
                       </button>
+                }
                     </div>
                   </td>
-                }
               </tr>
             }
           </tbody>
@@ -103,11 +104,11 @@
         @if (error()) { <p #errorSummary role="alert" tabindex="-1">{{ error() }}</p> }
         @if (conflict()) {
           <p>{{ i18n.t('hearing.reloadWarning') }}</p>
-          <button type="button" (click)="reloadVersion()" [disabled]="saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null">
+          <button type="button" (click)="reloadVersion()" [disabled]="!!viewing() || saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null">
             {{ i18n.t('hearing.reloadVersion') }}
           </button>
         }
-        <fieldset [disabled]="saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null">
+        <fieldset [disabled]="!!viewing() || saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null">
           <legend>{{ i18n.t('hearing.settings') }}</legend>
           <label for="type-label">{{ i18n.t('hearing.label') }}</label>
           <input #editorInput id="type-label" formControlName="label" aria-describedby="type-label-error"
@@ -129,10 +130,10 @@
           </label>
           <p id="type-defender-error" class="field-error">{{ fieldError('defenderRequired') }}</p>
           <div class="actions">
-            <button type="submit" [disabled]="saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null || conflict()">
+            <button type="submit" [disabled]="!!viewing() || saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null || conflict()">
               {{ i18n.t(saving() ? 'hearing.saving' : 'hearing.save') }}
             </button>
-            <button type="button" (click)="cancel()" [disabled]="saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null">{{ i18n.t('hearing.cancel') }}</button>
+            <button type="button" (click)="cancel()" [disabled]="!!viewing() || saving() || reloading() || loading() || deleting() || deletion() !== null || changingStatus() || stateChange() !== null">{{ i18n.t('hearing.cancel') }}</button>
           </div>
         </fieldset>
       </form>
@@ -157,3 +158,17 @@
     </dialog>
   }
 </section>
+
+@if (viewing(); as type) {
+  <dialog #viewDialog class="type-dialog" aria-labelledby="type-view-title" (cancel)="closeView($event)" (keydown)="trapDialogFocus($event)">
+    <h2 id="type-view-title">{{ i18n.t('list.show') }} — {{ type.label }}</h2>
+    <dl>
+      <dt>{{ i18n.t('hearing.label') }}</dt><dd>{{ type.label }}</dd>
+      <dt>{{ i18n.t('hearing.duration') }}</dt><dd>{{ type.durationMinutes }}</dd>
+      <dt>{{ i18n.t('hearing.pause') }}</dt><dd>{{ type.pauseMinutes }}</dd>
+      <dt>{{ i18n.t('hearing.defender') }}</dt><dd>{{ i18n.t(type.defenderRequired ? 'hearing.required' : 'hearing.notRequired') }}</dd>
+      <dt>{{ i18n.t('list.state') }}</dt><dd>{{ i18n.t(type.active ? 'hearing.activeTypes' : 'hearing.inactiveTypes') }}</dd>
+    </dl>
+    <button #viewClose type="button" (click)="closeView()">{{ i18n.t('list.close') }}</button>
+  </dialog>
+}

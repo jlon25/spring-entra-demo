@@ -28,7 +28,7 @@ function editName(language: Language, code: string): string {
   return language === 'de' ? code + ' bearbeiten' : language === 'it' ? 'Modifica ' + code : 'Modifier ' + code;
 }
 function detailsName(language: Language, code: string): string {
-  return language === 'de' ? 'Details zu ' + code : language === 'it' ? 'Dettagli di ' + code : 'Détails de ' + code;
+  return language === 'de' ? code + ' anzeigen' : language === 'it' ? 'Mostra ' + code : 'Afficher ' + code;
 }
 function languageRow(page: Page, code: string): Locator {
   return page.getByRole('row').filter({ has: page.getByRole('button', { name: detailsName('fr', code), exact: true }) });
@@ -65,8 +65,8 @@ test('creates associations from existing references and follows translated refer
   await login(page); await openLanguages(page);
   const labels = { de: 'Fiktive Sprache ' + uniqueCode('DE'), fr: 'Langue fictive ' + uniqueCode('FR'), it: 'Lingua fittizia ' + uniqueCode('IT') };
   async function reference(tab: string, button: string, path: string, translations: Labels) {
-    await page.getByRole('button', { name: tab, exact: true }).click();
-    await page.getByRole('button', { name: button, exact: true }).click();
+    await page.getByRole('tab', { name: tab, exact: true }).click();
+    await page.getByRole('button', { name: 'Nouveau', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Code', { exact: true }).fill(uniqueCode('REF'));
     await fillLabels(dialog, translations);
@@ -78,8 +78,8 @@ test('creates associations from existing references and follows translated refer
   const base = await reference('Langues', 'Nouvelle langue de base', '/api/language-bases', labels);
   const regionLabels = { de: 'Region', fr: 'Région', it: 'Regione' };
   const region = await reference('Régions', 'Nouvelle région géographique', '/api/geographic-regions', regionLabels);
-  await page.getByRole('button', { name: 'Associations langue–région', exact: true }).click();
-  const create = page.getByRole('button', { name: 'Nouvelle association langue–région', exact: true });
+  await page.getByRole('tab', { name: 'Associations langue–région', exact: true }).click();
+  const create = page.getByRole('button', { name: 'Nouveau', exact: true });
   await create.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('input, textarea')).toHaveCount(0);
@@ -95,8 +95,7 @@ test('creates associations from existing references and follows translated refer
   await expect(dialog).toHaveCount(0);
   const row = page.getByRole('row').filter({ hasText: labels.fr + ' (' + regionLabels.fr + ')' });
   await expect(row).toBeVisible();
-  await expect(row.getByRole('button', { name: 'Modifier ' + labels.fr + ' (' + regionLabels.fr + ')', exact: true })).toHaveCount(0);
-  const edit = row.getByRole('button', { name: 'Modifier l’association ' + labels.fr + ' (' + regionLabels.fr + ')', exact: true });
+  const edit = row.getByRole('button', { name: 'Modifier ' + labels.fr + ' (' + regionLabels.fr + ')', exact: true });
   await edit.click();
   await expect(dialog.locator('#association-base')).toBeFocused();
   await page.keyboard.press('Shift+Tab');
@@ -112,14 +111,14 @@ test('creates associations from existing references and follows translated refer
   expect(updated.regionId).toBeNull(); expect(updated.labels).toEqual(labels);
   await expect(dialog).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Langues', exact: true }).click();
+  await page.getByRole('tab', { name: 'Langues', exact: true }).click();
   await page.getByRole('button', { name: 'Modifier ' + base.code, exact: true }).click();
   const renamed = { de: labels.de + ' geändert', fr: labels.fr + ' modifiée', it: labels.it + ' modificata' };
   await fillLabels(dialog, renamed);
   const changedBase = page.waitForResponse(r => r.request().method() === 'PUT' && new URL(r.url()).pathname === '/api/language-bases/' + base.id);
   await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   expect((await changedBase).status()).toBe(200); await expect(dialog).toHaveCount(0);
-  await page.getByRole('button', { name: 'Associations langue–région', exact: true }).click();
+  await page.getByRole('tab', { name: 'Associations langue–région', exact: true }).click();
   for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     for (const language of ['fr', 'de', 'it'] as const) {
@@ -152,7 +151,7 @@ test('creates associations from existing references and follows translated refer
   const longLabels = { de: 'D'.repeat(160), fr: 'F'.repeat(160), it: 'I'.repeat(160) };
   const longBase = await reference('Langues', 'Nouvelle langue de base', '/api/language-bases', longLabels);
   const longRegion = await reference('Régions', 'Nouvelle région géographique', '/api/geographic-regions', longLabels);
-  await page.getByRole('button', { name: 'Associations langue–région', exact: true }).click();
+  await page.getByRole('tab', { name: 'Associations langue–région', exact: true }).click();
   await create.click();
   await dialog.locator('#association-base').selectOption(longBase.id);
   await dialog.locator('#association-region').selectOption(longRegion.id);
@@ -170,6 +169,37 @@ test('creates associations from existing references and follows translated refer
       expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
       await page.keyboard.press('Escape');
+    }
+  }
+});
+
+test('uses manual keyboard tabs, stable panel relationships and locks tabs during a dialog', async ({ page }) => {
+  await login(page); await openLanguages(page);
+  const tabs = page.getByRole('tab');
+  await expect(tabs).toHaveCount(3);
+  await tabs.nth(0).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('End'); await expect(tabs.nth(2)).toBeFocused();
+  await page.keyboard.press('Home'); await expect(tabs.nth(0)).toBeFocused();
+  await page.keyboard.press('ArrowLeft'); await expect(tabs.nth(2)).toBeFocused();
+  await page.keyboard.press('Enter'); await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'catalogue-tab-regions');
+  await page.getByRole('button', { name: 'Nouveau', exact: true }).click();
+  await expect(tabs.nth(0)).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Nouveau', exact: true })).toBeFocused();
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const language of ['fr', 'de', 'it']) {
+      await page.locator('#language').selectOption(language);
+      for (const tab of await tabs.all()) {
+        await tab.focus(); await page.keyboard.press('Enter');
+        await expect(tab).toHaveAttribute('aria-selected', 'true');
+        await expect(tab).toBeEnabled();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+      }
     }
   }
 });

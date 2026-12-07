@@ -10,7 +10,7 @@ const copy = {
     submit: 'Se connecter', invalid: 'Nom d’utilisateur ou mot de passe incorrect.',
     home: 'Accueil', administration: 'Paramètres', types: 'Types d’audition', title: 'Planification des auditions',
     logout: 'Se déconnecter', checkApi: 'Vérifier l’accès à l’API',
-    newType: 'Nouveau type', label: 'Libellé', duration: 'Durée (minutes)',
+    newType: 'Nouveau', label: 'Libellé', duration: 'Durée (minutes)',
     pause: 'Pause minimale (minutes)', defender: 'Défenseur requis', save: 'Enregistrer',
     editTitle: 'Modifier un type', confirmDelete: 'Confirmer la suppression',
     cancelDelete: 'Annuler la suppression'
@@ -20,7 +20,7 @@ const copy = {
     submit: 'Anmelden', invalid: 'Benutzername oder Passwort ist falsch.',
     home: 'Startseite', administration: 'Einstellungen', types: 'Anhörungstypen', title: 'Anhörungsplanung',
     logout: 'Abmelden', checkApi: 'API-Zugriff prüfen',
-    newType: 'Neuer Typ', label: 'Bezeichnung', duration: 'Dauer (Minuten)',
+    newType: 'Neu', label: 'Bezeichnung', duration: 'Dauer (Minuten)',
     pause: 'Mindestpause (Minuten)', defender: 'Rechtsbeistand erforderlich', save: 'Speichern',
     editTitle: 'Typ bearbeiten', confirmDelete: 'Löschung bestätigen',
     cancelDelete: 'Löschung abbrechen'
@@ -30,7 +30,7 @@ const copy = {
     submit: 'Accedi', invalid: 'Nome utente o password errati.',
     home: 'Pagina iniziale', administration: 'Impostazioni', types: 'Tipi di audizione', title: 'Pianificazione delle audizioni',
     logout: 'Disconnettersi', checkApi: 'Verifica l’accesso all’API',
-    newType: 'Nuovo tipo', label: 'Denominazione', duration: 'Durata (minuti)',
+    newType: 'Nuovo', label: 'Denominazione', duration: 'Durata (minuti)',
     pause: 'Pausa minima (minuti)', defender: 'Difensore richiesto', save: 'Salva',
     editTitle: 'Modifica un tipo', confirmDelete: 'Conferma eliminazione',
     cancelDelete: 'Annulla eliminazione'
