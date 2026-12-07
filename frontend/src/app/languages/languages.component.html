@@ -30,11 +30,11 @@
     @else {
       <table>
         <caption>{{ i18n.t('language.caption') }}</caption>
-        <thead><tr><th scope="col" class="code">{{ i18n.t('language.code') }}</th><th scope="col">{{ i18n.t('language.label') }}</th><th scope="col" class="tag">{{ i18n.t('language.tag') }}</th><th scope="col" class="actions">{{ i18n.t('language.actions') }}</th></tr></thead>
+        <thead><tr>@if (kind() !== 'variants') { <th scope="col" class="code">{{ i18n.t('language.code') }}</th> }<th scope="col">{{ i18n.t('language.label') }}</th><th scope="col" class="actions">{{ i18n.t('language.actions') }}</th></tr></thead>
         <tbody>
           @for (item of visible(); track item.id) {
             <tr>
-              <th scope="row" class="code">{{ item.code }}</th>
+              @if (kind() !== 'variants') { <th scope="row" class="code">{{ item.code }}</th> }
               <td>{{ item.labels[i18n.lang()] }}
                 @if (kind() === 'variants') {
                   <dl class="variant-links"><dt>{{ i18n.t('language.base') }}</dt><dd>{{ labelFor(item.languageId, bases()) }}</dd>
@@ -43,17 +43,16 @@
                 @if (kind() !== 'regions') { <p class="state">{{ i18n.t(isActive(item) ? 'language.active' : 'language.inactive') }}</p>
                   @if (item.active === true && item.effectiveActive === false) { <p>{{ i18n.t('language.parentInactive') }}</p> } }
               </td>
-              <td class="tag">{{ kind() === 'variants' ? item.languageTag ?? i18n.t('language.unassigned') : '—' }}</td>
               <td><div class="row-actions">
                 <button type="button" class="row-action" [attr.aria-label]="i18n.t('language.detailsName', {code: item.code})" (click)="open(item, 'view', $event)" [disabled]="!!editor() || optionsLoading()">
                   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
                   <span class="action-label">{{ i18n.t('language.details') }}</span>
                 </button>
                 @if (auth.hasScope('languages.write')) {
-                  <button type="button" class="row-action" [attr.aria-label]="i18n.t('language.editName', {code: item.code})" (click)="open(item, 'edit', $event)" [disabled]="!!editor() || optionsLoading()">
+                  @if (kind() !== 'variants') { <button type="button" class="row-action" [attr.aria-label]="i18n.t('language.editName', {code: item.code})" (click)="open(item, 'edit', $event)" [disabled]="!!editor() || optionsLoading()">
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 4 5 5M4 20l1-6L16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L10 19Z"/></svg>
                     <span class="action-label">{{ i18n.t('language.edit') }}</span>
-                  </button>
+                  </button> }
                   @if (kind() === 'variants') {
                     <button type="button" class="row-action" [attr.aria-label]="i18n.t('language.associateName', {code: item.code})" (click)="settings(item, 'association', $event)" [disabled]="!!editor() || optionsLoading()">
                       <span aria-hidden="true">↔</span><span class="action-label">{{ i18n.t('language.associate') }}</span>
@@ -85,10 +84,10 @@
         <label for="language-active">{{ i18n.t('language.variantFlag') }}</label>
         <input id="language-active" type="checkbox" [formControl]="activeChoice">
         <p>{{ i18n.t('language.parentRule') }}</p>
-      } @else if (current.mode === 'association') {
+      } @else if (current.mode === 'association' || (current.mode === 'create' && kind() === 'variants')) {
         <ng-container [formGroup]="associationForm">
           <label for="association-base">{{ i18n.t('language.base') }}</label>
-          <select id="association-base" formControlName="languageId" [attr.aria-invalid]="!associationForm.controls.languageId.value && error() ? 'true' : null" [attr.aria-describedby]="'association-help'">
+          <select id="association-base" required formControlName="languageId" [attr.aria-invalid]="!associationForm.controls.languageId.value && error() ? 'true' : null" [attr.aria-describedby]="'association-help'">
             <option value="">{{ i18n.t('language.chooseBase') }}</option>
             @for (base of bases(); track base.id) { <option [value]="base.id" [disabled]="base.active === false">{{ base.labels[i18n.lang()] }}{{ base.active === false ? ' (' + i18n.t('language.inactive') + ')' : '' }}</option> }
           </select>
@@ -96,8 +95,15 @@
           <select id="association-region" formControlName="regionId"><option value="">{{ i18n.t('language.noRegion') }}</option>
             @for (region of regions(); track region.id) { <option [value]="region.id">{{ region.labels[i18n.lang()] }}</option> }
           </select>
+          <p aria-live="polite">{{ i18n.t('language.preview') }}: {{ associationPreview() }}</p>
           <p id="association-help">{{ i18n.t('language.parentRule') }}</p>
         </ng-container>
+      } @else if (kind() === 'variants' && current.mode === 'view') {
+        <dl><dt>{{ i18n.t('language.de') }}</dt><dd>{{ selected()?.labels?.de }}</dd>
+          <dt>{{ i18n.t('language.fr') }}</dt><dd>{{ selected()?.labels?.fr }}</dd>
+          <dt>{{ i18n.t('language.it') }}</dt><dd>{{ selected()?.labels?.it }}</dd></dl>
+        <p>{{ i18n.t('language.base') }}: {{ labelFor(selected()?.languageId, bases()) }}</p>
+        <p>{{ i18n.t('language.region') }}: {{ labelFor(selected()?.regionId, regions()) }}</p>
       } @else {
 
       <label for="language-code">{{ i18n.t('language.code') }}</label>
@@ -117,23 +123,7 @@
       <label for="language-it">{{ i18n.t('language.it') }}</label>
       <input id="language-it" formControlName="it" lang="it" [attr.aria-invalid]="form.controls.it.touched && form.controls.it.invalid ? 'true' : null">
       @if ((form.controls.de.touched && form.controls.de.invalid) || (form.controls.fr.touched && form.controls.fr.invalid) || (form.controls.it.touched && form.controls.it.invalid)) { <p class="error">{{ i18n.t('language.labelsInvalid') }}</p> }
-      @if (kind() === 'variants' && current.mode === 'create') {
-        <ng-container [formGroup]="associationForm">
-          <label for="create-base">{{ i18n.t('language.base') }}</label>
-          <select id="create-base" formControlName="languageId"><option value="">{{ i18n.t('language.ownBase') }}</option>
-            @for (base of bases(); track base.id) { <option [value]="base.id" [disabled]="base.active === false">{{ base.labels[i18n.lang()] }}</option> }
-          </select>
-          <label for="create-region">{{ i18n.t('language.optionalRegion') }}</label>
-          <select id="create-region" formControlName="regionId"><option value="">{{ i18n.t('language.noRegion') }}</option>
-            @for (region of regions(); track region.id) { <option [value]="region.id">{{ region.labels[i18n.lang()] }}</option> }
-          </select>
-        </ng-container>
-      }
-      @if (kind() === 'variants' && current.mode === 'view') {
-        <p>{{ i18n.t('language.base') }}: {{ labelFor(selected()?.languageId, bases()) }}</p>
-        <p>{{ i18n.t('language.region') }}: {{ labelFor(selected()?.regionId, regions()) }}</p>
-        <p>{{ i18n.t('language.parentRule') }}</p>
-      }
+
       }
       @if (optionsLoading()) { <p role="status">{{ i18n.t('language.loading') }}</p> }
       <div class="form-actions">

@@ -48,6 +48,13 @@ export class LanguagesComponent implements OnInit {
   labelFor(id: string | null | undefined, rows: CatalogueLanguage[]): string {
     return rows.find(item => item.id === id)?.labels[this.i18n.lang()] ?? this.i18n.t('language.unassigned');
   }
+  associationPreview(): string {
+    const { languageId, regionId } = this.associationForm.getRawValue();
+    const base = this.bases().find(item => item.id === languageId);
+    const region = this.regions().find(item => item.id === regionId);
+    if (!base) return this.i18n.t('language.chooseBase');
+    return base.labels[this.i18n.lang()] + (region ? ' (' + region.labels[this.i18n.lang()] + ')' : '');
+  }
   changeKind(kind: CatalogueKind): void {
     if (this.editor() || this.loading()) return;
     this.kind.set(kind); if (kind === 'variants') this.loadOptions(); this.filter.set('active'); this.clearFeedback(); this.load();
@@ -127,6 +134,7 @@ export class LanguagesComponent implements OnInit {
     this.focusEditor();
   }
   open(item: CatalogueLanguage, mode: 'edit' | 'view', event?: Event): void {
+    if (this.kind() === 'variants' && mode === 'edit') { this.settings(item, 'association', event); return; }
     if (!this.canOpen(mode === 'edit')) return;
     this.capture(event);
     this.clearFeedback();
@@ -153,8 +161,8 @@ export class LanguagesComponent implements OnInit {
     if (!editor || editor.mode === 'view' || !this.auth.hasScope('languages.write')
         || this.saving() || this.reloading() || this.conflict() || this.optionsLoading()) return;
     this.errorMessage.set(null);
-    if ((editor.mode === 'association' && !this.associationForm.controls.languageId.value)
-        || (editor.mode !== 'association' && editor.mode !== 'status' && this.form.invalid)) {
+    if (((editor.mode === 'association' || (editor.mode === 'create' && this.kind() === 'variants')) && !this.associationForm.controls.languageId.value)
+        || (this.kind() !== 'variants' && editor.mode !== 'status' && this.form.invalid)) {
       this.form.markAllAsTouched();
       this.errorMessage.set({ key: 'language.invalid' });
       this.focusError();
@@ -168,10 +176,9 @@ export class LanguagesComponent implements OnInit {
     const operation = editor.mode === 'association'
       ? this.api.associate(editor.id!, links.languageId, links.regionId || null, editor.version!)
       : editor.mode === 'status' ? this.api.status(editor.id!, this.activeChoice.value, editor.version!, this.kind())
-      : editor.mode === 'create' ? (this.kind() === 'variants' ? this.api.create(raw.code, input, links.languageId || undefined, links.regionId || null)
+      : editor.mode === 'create' ? (this.kind() === 'variants' ? this.api.create(links.languageId, links.regionId || null)
         : this.api.createReference(raw.code, input, this.kind()))
-      : this.kind() === 'variants' ? this.api.update(editor.id!, input, editor.version!)
-        : this.api.updateReference(editor.id!, input, editor.version!, this.kind());
+      : this.api.updateReference(editor.id!, input, editor.version!, this.kind());
     operation.pipe(finalize(() => this.saving.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         if (this.kind() === 'variants' && saved.languageId && !this.bases().some(base => base.id === saved.languageId)) this.loadOptions();
@@ -181,7 +188,7 @@ export class LanguagesComponent implements OnInit {
       },
       error: (failure: unknown) => {
         if (failure instanceof HttpErrorResponse && failure.status === 409) {
-          if (editor.mode === 'create') this.errorMessage.set({ key: 'language.duplicate' });
+          if (editor.mode === 'create') this.errorMessage.set({ key: this.kind() === 'variants' ? 'language.failed' : 'language.duplicate' });
           else { this.conflict.set(true); this.errorMessage.set({ key: 'language.conflict' }); }
         } else this.errorMessage.set(this.failure(failure));
         this.focusError();
@@ -246,7 +253,7 @@ export class LanguagesComponent implements OnInit {
       const dialog = this.dialog?.nativeElement;
       if (dialog && !dialog.open) dialog.showModal();
       if (this.editor()?.mode === 'view') this.closeButton?.nativeElement.focus();
-      else if (this.editor()?.mode === 'create') this.codeInput?.nativeElement.focus();
+      else if (this.editor()?.mode === 'create' && this.kind() !== 'variants') this.codeInput?.nativeElement.focus();
       else if (this.deInput) this.deInput.nativeElement.focus();
       else dialog?.querySelector<HTMLElement>('select, input, button')?.focus();
     }, { injector: this.injector });

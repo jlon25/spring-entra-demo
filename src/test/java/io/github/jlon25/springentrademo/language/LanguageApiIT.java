@@ -137,48 +137,37 @@ class LanguageApiIT {
     }
 
     @Test
-    void createReadUpdateAndRepeatedStandardTagsKeepIndependentStableEntries() throws Exception {
-        String code = uniqueCode();
-        var response = request("POST", PATH, createBody(code, "fr"), token(WRITE));
+    void associationsComposeAllTranslationsAndFollowReferenceChangesWithStableIdentity() throws Exception {
+        var base = object(request("POST", "/api/language-bases", Map.of("code", uniqueCode(), "labels", labels()), token(WRITE)));
+        var region = object(request("POST", "/api/geographic-regions", Map.of("code", uniqueCode(), "labels", labels()), token(WRITE)));
+        var response = request("POST", PATH, Map.of("languageId", base.get("id"), "regionId", region.get("id")), token(WRITE));
         assertThat(response.statusCode()).isEqualTo(201);
-        Map<?, ?> created = object(response);
-        String id = created.get("id").toString();
-        assertThat(UUID.fromString(id)).isNotNull();
-        assertThat(created.size()).isEqualTo(9);
-        assertThat(created.get("code")).isEqualTo(code);
-        assertThat(created.get("languageTag")).isEqualTo("fr");
-        assertThat(created.get("labels")).isEqualTo(labels());
-        assertThat(number(created, "version")).isZero();
-        assertThat(response.headers().firstValue("Location")).hasValue(PATH + "/" + id);
-        assertThat(object(request("GET", PATH + "/" + id, null, token(READ)))).isEqualTo(created);
-        Map<?, ?> other = object(request("POST", PATH, createBody(uniqueCode(), "fr"), token(WRITE)));
-        assertThat(other.get("id")).isNotEqualTo(id);
-
-        Map<String, Object> updatedLabels = new LinkedHashMap<>(labels());
-        updatedLabels.put("fr", "  Fictitious FR modifié  ");
-        Map<String, Object> update = updateBody(updatedLabels, null, 0);
-        var changed = request("PUT", PATH + "/" + id, update, token(WRITE));
-        assertThat(changed.statusCode()).isEqualTo(200);
-        assertThat(object(changed).get("code")).isEqualTo(code);
-        assertThat(object(changed).get("languageTag")).isNull();
-        assertThat(number(object(changed), "version")).isEqualTo(1);
-        assertThat(object(changed).get("labels")).isEqualTo(Map.of(
-                "de", "Fictitious DE", "fr", "Fictitious FR modifié", "it", "Fictitious IT"));
-        assertThat(object(request("GET", PATH + "/" + other.get("id"), null, token(READ)))).isEqualTo(other);
-        List<?> list = JSON.readValue(request("GET", PATH, null, token(READ)).body(), List.class);
-        List<String> codes = list.stream().map(Map.class::cast).map(row -> row.get("code").toString()).toList();
-        assertThat(codes).isSorted();
-        assertThat(codes).contains(code);
-        try (Connection connection = appConnection(); var statement = connection.prepareStatement(
-                "SELECT code, label_fr, version FROM auditions.language_variant WHERE id = ?")) {
-            statement.setObject(1, UUID.fromString(id));
-            try (var rows = statement.executeQuery()) {
-                assertThat(rows.next()).isTrue();
-                assertThat(rows.getString(1)).isEqualTo(code);
-                assertThat(rows.getString(2)).isEqualTo("Fictitious FR modifié");
-                assertThat(rows.getLong(3)).isEqualTo(1);
-            }
+        var created = object(response);
+        String path = PATH + "/" + created.get("id");
+        UUID id = UUID.fromString(created.get("id").toString());
+        assertThat(created.get("code")).isEqualTo("L" + new java.math.BigInteger(id.toString().replace("-", ""), 16).toString(32).toUpperCase(java.util.Locale.ROOT));
+        for (String locale : List.of("de", "fr", "it")) {
+            assertThat(((Map<?, ?>) created.get("labels")).get(locale)).isEqualTo(labels().get(locale) + " (" + labels().get(locale) + ")");
         }
+        var longLabels = Map.of("de", "D".repeat(160), "fr", "F".repeat(160), "it", "I".repeat(160));
+        assertThat(request("PUT", "/api/language-bases/" + base.get("id"), Map.of("labels", longLabels, "version", 0), token(WRITE)).statusCode()).isEqualTo(200);
+        assertThat(request("PUT", "/api/geographic-regions/" + region.get("id"), Map.of("labels", longLabels, "version", 0), token(WRITE)).statusCode()).isEqualTo(200);
+        var current = object(request("GET", path, null, token(READ)));
+        assertThat(current.get("id")).isEqualTo(created.get("id"));
+        assertThat(current.get("code")).isEqualTo(created.get("code"));
+        assertThat(number(current, "version")).isZero();
+        for (String locale : List.of("de", "fr", "it")) {
+            assertThat(((Map<?, ?>) current.get("labels")).get(locale)).isEqualTo(longLabels.get(locale) + " (" + longLabels.get(locale) + ")");
+        }
+        var another = request("POST", PATH, Map.of("languageId", base.get("id"), "regionId", region.get("id")), token(WRITE));
+        assertThat(another.statusCode()).isEqualTo(201);
+        var links = new LinkedHashMap<String, Object>();
+        links.put("languageId", base.get("id")); links.put("regionId", null); links.put("version", 0);
+        var changed = object(request("PUT", path + "/association", links, token(WRITE)));
+        assertThat(changed.get("labels")).isEqualTo(longLabels);
+        assertThat(changed.get("id")).isEqualTo(created.get("id"));
+        assertThat(changed.get("code")).isEqualTo(created.get("code"));
+        assertThat(changed.get("regionId")).isNull();
     }
 
     @Test
@@ -205,61 +194,30 @@ class LanguageApiIT {
     }
 
     @Test
-    void allThreeLabelsAndStrictTypesAreRequiredWithoutChangingData() throws Exception {
+    void associationCreationRequiresAnExistingLanguageAndRejectsClientLabelsAndCodes() throws Exception {
         long before = count();
-        List<Map<String, Object>> invalid = new ArrayList<>();
-        invalid.add(Map.of());
-        for (String field : List.of("code", "labels")) {
-            var missing = createBody(uniqueCode(), null); missing.remove(field); invalid.add(missing);
-            var nil = createBody(uniqueCode(), null); nil.put(field, null); invalid.add(nil);
+        for (Object value : List.of("", "not-a-uuid", 12, true)) {
+            assertProblem(request("POST", PATH, Map.of("languageId", value), token(WRITE)), 400);
         }
-        for (Object code : List.of("", "lowercase", "A".repeat(33), "A B", 12, true)) {
-            var bad = createBody(uniqueCode(), null); bad.put("code", code); invalid.add(bad);
-        }
-        for (Object tag : List.of("", "FRA", "fr-FR", "f", "four", 12, true)) {
-            var bad = createBody(uniqueCode(), null); bad.put("languageTag", tag); invalid.add(bad);
-        }
-        for (String locale : List.of("de", "fr", "it")) {
-            for (Object value : List.of("", "  ", "x".repeat(161), 12, true)) {
-                var bad = createBody(uniqueCode(), null);
-                var translated = new LinkedHashMap<String, Object>(labels());
-                translated.put(locale, value); bad.put("labels", translated); invalid.add(bad);
-            }
-            var bad = createBody(uniqueCode(), null);
-            var translated = new LinkedHashMap<String, Object>(labels()); translated.remove(locale);
-            bad.put("labels", translated); invalid.add(bad);
-        }
-        var unknown = createBody(uniqueCode(), null); unknown.put("sourceId", 1234); invalid.add(unknown);
-        var extraLabel = createBody(uniqueCode(), null);
-        var translated = new LinkedHashMap<String, Object>(labels()); translated.put("en", "Forbidden");
-        extraLabel.put("labels", translated); invalid.add(extraLabel);
-        for (int index = 0; index < invalid.size(); index++) {
-            var response = request("POST", PATH, invalid.get(index), token(WRITE));
-            assertThat(response.statusCode()).as("Invalid catalogue fixture %s", index).isEqualTo(400);
-            assertProblem(response, 400);
+        assertProblem(request("POST", PATH, Map.of(), token(WRITE)), 400);
+        assertProblem(request("POST", PATH, Map.of("languageId", UUID.randomUUID()), token(WRITE)), 400);
+        var valid = createBody(uniqueCode(), null);
+        for (String field : List.of("code", "languageTag", "labels", "sourceId")) {
+            var invalid = new LinkedHashMap<String, Object>(valid);
+            invalid.put(field, field.equals("labels") ? labels() : "CUSTOM");
+            assertProblem(request("POST", PATH, invalid, token(WRITE)), 400);
         }
         assertProblem(rawRequest("POST", PATH, "{", token(WRITE)), 400);
         assertThat(count()).isEqualTo(before);
     }
 
     @Test
-    void duplicateCodeInvalidUpdatesAndMissingResourcesHaveSafeErrors() throws Exception {
-        Map<?, ?> created = create();
+    void independentVariantLabelEditingIsUnavailableAndMissingResourcesHaveSafeErrors() throws Exception {
+        var created = create();
         String path = PATH + "/" + created.get("id");
-        assertProblem(request("POST", PATH, createBody(created.get("code").toString(), null), token(WRITE)), 409);
         assertProblem(request("GET", PATH + "/not-a-uuid", null, token(READ)), 400);
         assertProblem(request("GET", PATH + "/" + UUID.randomUUID(), null, token(READ)), 404);
-        assertProblem(request("PUT", PATH + "/" + UUID.randomUUID(), updateBody(labels(), null, 0), token(WRITE)), 404);
-        List<Map<String, Object>> invalid = new ArrayList<>();
-        var missing = updateBody(labels(), null, 0); missing.remove("version"); invalid.add(missing);
-        for (Object version : List.of(-1, "0", 0.5, true)) {
-            var bad = updateBody(labels(), null, 0); bad.put("version", version); invalid.add(bad);
-        }
-        var changeCode = updateBody(labels(), null, 0); changeCode.put("code", "NOT_ALLOWED"); invalid.add(changeCode);
-        var sourceId = updateBody(labels(), null, 0); sourceId.put("sourceId", 999); invalid.add(sourceId);
-        var noLabels = updateBody(labels(), null, 0); noLabels.remove("labels"); invalid.add(noLabels);
-        var badTag = updateBody(labels(), "fr-FR", 0); invalid.add(badTag);
-        for (var bad : invalid) assertProblem(request("PUT", path, bad, token(WRITE)), 400);
+        assertThat(request("PUT", path, updateBody(labels(), null, 0), token(WRITE)).statusCode()).isEqualTo(405);
         assertThat(object(request("GET", path, null, token(READ)))).isEqualTo(created);
     }
 
@@ -278,8 +236,8 @@ class LanguageApiIT {
         }
         var current = object(request("GET", path, null, token(READ)));
         assertThat(number(current, "version")).isEqualTo(1);
-        assertThat(((Map<?, ?>) current.get("labels")).get("fr")).isIn("First", "Second");
-        assertProblem(request("PUT", path, updateBody(labels(), null, 0), bearer), 409);
+        assertThat(current.get("active")).isEqualTo(false);
+        assertProblem(request("PUT", path + "/status", Map.of("active", true, "version", 0), bearer), 409);
         assertThat(object(request("GET", path, null, token(READ)))).isEqualTo(current);
     }
 
@@ -394,13 +352,13 @@ class LanguageApiIT {
     }
 
     @Test
-    void failedLegacyCreationRollsBackItsBaseAndForeignKeysProtectReferences() throws Exception {
+    void failedAssociationDoesNotCreateAnImplicitBaseAndForeignKeysProtectReferences() throws Exception {
+        var draft = new LinkedHashMap<String, Object>(createBody(uniqueCode(), null));
         long before;
         try (Connection connection = appConnection(); var statement = connection.createStatement();
                 var rows = statement.executeQuery("SELECT count(*) FROM auditions.language_base")) {
             rows.next(); before = rows.getLong(1);
         }
-        var draft = new LinkedHashMap<String, Object>(createBody(uniqueCode(), null));
         draft.put("regionId", UUID.randomUUID().toString());
         assertThat(request("POST", PATH, draft, token(WRITE)).statusCode()).isEqualTo(400);
         try (Connection connection = appConnection(); var statement = connection.createStatement();
@@ -409,9 +367,7 @@ class LanguageApiIT {
         }
         Map<?, ?> variant = create();
         draft.remove("regionId"); draft.put("languageId", variant.get("languageId"));
-        draft.put("code", uniqueCode());
         assertThat(request("POST", PATH, draft, token(WRITE)).statusCode()).isEqualTo(201);
-        draft.put("code", uniqueCode());
         assertThat(request("POST", PATH, draft, token(WRITE)).statusCode()).isEqualTo(201);
         try (Connection connection = migratorConnection(); var statement = connection.prepareStatement(
                 "DELETE FROM auditions.language_base WHERE id = ?")) {
@@ -426,7 +382,7 @@ class LanguageApiIT {
         ready.countDown();
         if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Race did not start");
         var translations = new LinkedHashMap<String, Object>(labels()); translations.put("fr", label);
-        return request("PUT", path, updateBody(translations, "fr", 0), bearer).statusCode();
+        return request("PUT", path + "/status", Map.of("active", false, "version", 0), bearer).statusCode();
     }
 
     private static Map<String, String> labels() {
@@ -437,10 +393,11 @@ class LanguageApiIT {
         return "T_" + UUID.randomUUID().toString().replace("-", "").substring(0, 24).toUpperCase(java.util.Locale.ROOT);
     }
 
-    private static Map<String, Object> createBody(String code, String languageTag) {
+    private Map<String, Object> createBody(String ignoredCode, String ignoredTag) throws Exception {
+        var base = request("POST", "/api/language-bases", Map.of("code", uniqueCode(), "labels", labels()), token(WRITE));
+        assertThat(base.statusCode()).isEqualTo(201);
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("code", code); body.put("languageTag", languageTag);
-        body.put("labels", Map.of("de", "  Fictitious DE  ", "fr", "Fictitious FR", "it", "Fictitious IT"));
+        body.put("languageId", object(base).get("id"));
         return body;
     }
 

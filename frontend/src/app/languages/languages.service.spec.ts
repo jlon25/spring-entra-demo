@@ -20,19 +20,11 @@ describe('Languages HTTP contract', () => {
     api.get('id/part').subscribe();
     http.expectOne('/api/languages/id%2Fpart').flush(row);
   });
-  it('posts only explicit fields and normalizes an empty optional tag', () => {
-    const input = { ...row, labels: { ...row.labels, de: '  Deutsch  ', unexpected: 'excluded' }, languageTag: ' ' };
-    api.create('TEST', input).subscribe();
+  it('posts only the required language and optional region', () => {
+    api.create('base-id', null).subscribe();
     const request = http.expectOne('/api/languages');
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ code: 'TEST', languageTag: null, labels: row.labels });
+    expect(request.request.body).toEqual({ languageId: 'base-id', regionId: null });
     request.flush(row);
-  });
-  it('puts translations and the captured version without sending the immutable code or extra fields', () => {
-    api.update(row.id, { ...row, languageTag: ' fr ' }, 2).subscribe();
-    const request = http.expectOne('/api/languages/' + row.id);
-    expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ labels: row.labels, languageTag: 'fr', version: 2 });
-    request.flush({ ...row, version: 3 });
   });
 });

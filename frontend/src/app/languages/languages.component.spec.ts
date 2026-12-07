@@ -75,71 +75,23 @@ describe('Languages with simulated HTTP responses', () => {
     expect(fixture.nativeElement.querySelector('dialog')?.textContent).toContain('Détails de la langue');
     expect(fixture.nativeElement.querySelector('dialog button[type="submit"]')).toBeNull();
   });
-  it('rejects invalid code, optional tag, missing and overlong labels before writing', () => {
-    const { page } = component(); page.create(); fill(page);
-    for (const [field, value] of [['code', 'invalid'], ['languageTag', 'FR'], ['de', ' '], ['fr', 'x'.repeat(161)]] as const) {
-      fill(page); page.form.controls[field].setValue(value); page.save();
-      expect(page.error()).toContain('Vérifiez');
-      http.expectNone(request => request.method === 'POST');
-    }
-  });
-  it('distinguishes a duplicate create code and permits correction without version reload', () => {
-    const { page } = component(); page.create(); fill(page); page.save();
-    http.expectOne(path).flush({}, { status: 409, statusText: 'Conflict' });
-    expect(page.error()).toContain('Ce code existe'); expect(page.conflict()).toBe(false);
-    page.form.controls.code.setValue('OTHER'); page.save();
-    const request = http.expectOne(path); expect(request.request.body.code).toBe('OTHER');
-    request.flush({ ...row, code: 'OTHER', version: 0 }); http.expectOne(path).flush([row]);
-    expect(page.editor()).toBeNull();
-  });
-  it('keeps the code disabled, captures the version, and blocks duplicate submission and cancellation during saving', () => {
-    const { page } = component(); const mutable = { ...row };
-    page.open(mutable, 'edit'); mutable.version = 99;
-    expect(page.form.controls.code.disabled).toBe(true); page.form.controls.fr.setValue('Brouillon');
-    page.save(); page.save(); page.cancel(); expect(page.editor()).not.toBeNull();
-    const request = http.expectOne(path + '/' + row.id);
-    expect(request.request.body).toEqual({ languageTag: null, labels: { ...row.labels, fr: 'Brouillon' }, version: 2 });
-    request.flush({ ...row, version: 3 }); http.expectOne(path).flush([row]);
-  });
-  it('preserves a draft on conflict, then explicitly reloads all server fields before a new save', () => {
-    const { page } = component(); page.open(row, 'edit'); page.form.controls.fr.setValue('Brouillon');
-    page.save(); http.expectOne(path + '/' + row.id).flush({}, { status: 409, statusText: 'Conflict' });
-    page.save(); http.expectNone(request => request.method === 'PUT');
-    expect(page.form.controls.fr.value).toBe('Brouillon');
-    expect(page.error()).toContain('remplacera ce brouillon');
-    const server = { ...row, languageTag: 'de', version: 7,
-      labels: { de: 'Autre modification allemande', fr: 'Version française serveur', it: 'Versione italiana server' } };
-    page.reloadVersion(); http.expectOne(path + '/' + row.id).flush(server);
-    expect(page.form.getRawValue()).toEqual({ code: server.code, languageTag: server.languageTag, ...server.labels });
-    expect(page.form.controls.code.disabled).toBe(true);
-    expect(page.conflict()).toBe(false);
-    expect(page.notice()).toContain('Réappliquez');
-    http.expectNone(request => request.method === 'PUT');
-    page.form.controls.fr.setValue('Brouillon réappliqué');
-    page.save(); const request = http.expectOne(path + '/' + row.id);
-    expect(request.request.body).toEqual({ version: 7, languageTag: 'de',
-      labels: { ...server.labels, fr: 'Brouillon réappliqué' } });
-    request.flush({ ...server, version: 8 }); http.expectOne(path).flush([row]);
-  });
-  it('keeps the dialog when reload fails and preserves the draft', () => {
-    const { page } = component(); page.open(row, 'edit'); page.form.controls.fr.setValue('Brouillon');
-    page.save(); http.expectOne(path + '/' + row.id).flush({}, { status: 409, statusText: 'Conflict' });
-    page.reloadVersion(); http.expectOne(path + '/' + row.id).flush({}, { status: 404, statusText: 'Not Found' });
-    expect(page.conflict()).toBe(true); expect(page.error()).toContain('n’existe plus');
-    expect(page.form.controls.fr.value).toBe('Brouillon');
-  });
+
+
+
+
+
   it('retries network errors without exposing credentials or losing list state', () => {
     const { page } = component(); page.load();
     http.expectOne(path).error(new ProgressEvent('error')); expect(page.loadError()).toContain('Service inaccessible');
     page.load(); http.expectOne(path).flush([row]); expect(page.languages()).toEqual([row]);
-    page.open(row, 'edit'); page.cancel(); http.expectNone(request => request.method !== 'GET');
+    page.open(row, 'view'); page.cancel(); http.expectNone(request => request.method !== 'GET');
   });
-  it('updates visible modal errors in all interface languages without clearing the draft', () => {
-    const { page } = component(); page.create(); fill(page); page.form.controls.code.setValue('bad'); page.save();
+  it('updates validation messages in all languages without clearing association choices', () => {
+    const { page } = component(); page.create(); page.associationForm.controls.regionId.setValue('region-one'); page.save();
     const i18n = TestBed.inject(I18nService);
     i18n.setLanguage('de'); expect(page.error()).toContain('Prüfen');
     i18n.setLanguage('it'); expect(page.error()).toContain('Verifica');
-    expect(page.form.controls.fr.value).toBe('Nouvelle langue');
+    expect(page.associationForm.controls.regionId.value).toBe('region-one');
   });
   it('filters variants by effective activation and regions remain visible without activation', () => {
     const { page } = component();
@@ -195,15 +147,25 @@ describe('Languages with simulated HTTP responses', () => {
     expect(page.visible()).toHaveLength(0);
   });
 
-  it('refreshes the implicit parent after a legacy creation so its label is immediately available', () => {
-    const { page } = component(); page.create(); fill(page); page.save();
-    const saved = { ...row, id: 'new-variant', languageId: 'new-implicit-base', version: 0 };
-    http.expectOne(path).flush(saved);
-    http.expectOne('/api/language-bases').flush([{ ...row, id: 'new-implicit-base', labels: { ...row.labels, fr: 'Base nouvellement créée' } }]);
-    http.expectOne('/api/geographic-regions').flush([]);
-    http.expectOne(path).flush([saved]);
-    expect(page.labelFor(saved.languageId, page.bases())).toBe('Base nouvellement créée');
-    expect(page.optionsLoading()).toBe(false);
-  });
 
+
+  it('creates only an association and shows a translated automatic preview without free text fields', async () => {
+    const { page, fixture } = component(); page.create(); await fixture.whenStable();
+    const dialog = fixture.nativeElement.querySelector('dialog');
+    expect(dialog.querySelectorAll('select')).toHaveLength(2);
+    expect(dialog.querySelectorAll('input, textarea')).toHaveLength(0);
+    page.save(); http.expectNone(request => request.method === 'POST');
+    expect(page.error()).toContain('Vérifiez');
+    page.associationForm.setValue({ languageId: 'base-one', regionId: 'region-one' });
+    for (const language of ['fr', 'de', 'it'] as const) {
+      TestBed.inject(I18nService).setLanguage(language);
+      expect(page.associationPreview()).toBe(row.labels[language] + ' (' + row.labels[language] + ')');
+    }
+    page.associationForm.controls.regionId.setValue('');
+    expect(page.associationPreview()).toBe(row.labels.it);
+    page.save();
+    const request = http.expectOne(path);
+    expect(request.request.body).toEqual({ languageId: 'base-one', regionId: null });
+    request.flush(row); http.expectOne(path).flush([row]);
+  });
 });

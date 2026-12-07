@@ -34,11 +34,8 @@ export class LanguagesService {
     return this.http.put<CatalogueLanguage>(this.path + '/' + encodeURIComponent(id) + '/association', { languageId, regionId, version });
   }
   get(id: string) { return this.http.get<CatalogueLanguage>(this.path + '/' + encodeURIComponent(id)); }
-  create(code: string, input: LanguageInput, languageId?: string, regionId?: string | null) {
-    return this.http.post<CatalogueLanguage>(this.path, { code, ...this.input(input), ...(languageId ? { languageId } : {}), ...(regionId ? { regionId } : {}) });
-  }
-  update(id: string, input: LanguageInput, version: number) {
-    return this.http.put<CatalogueLanguage>(this.path + '/' + encodeURIComponent(id), { ...this.input(input), version });
+  create(languageId: string, regionId: string | null) {
+    return this.http.post<CatalogueLanguage>(this.path, { languageId, regionId });
   }
   private input(input: LanguageInput): LanguageInput {
     return { languageTag: input.languageTag?.trim() || null,
