@@ -7,6 +7,8 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; line-height: 1.5; }
+/* Native form controls use the same typography as the surrounding application. */
+button, input, select, textarea, optgroup, option { font: inherit; }
 app-root { display: block; min-width: 0; }
 header { background: #153b50; color: white; }
 .header-inner, main, footer {
